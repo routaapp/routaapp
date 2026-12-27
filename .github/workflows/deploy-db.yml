@@ -1,0 +1,50 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# ROUTA — Deploy migraciones de base de datos
+# Se ejecuta en push a main cuando hay cambios en supabase/migrations/
+# ─────────────────────────────────────────────────────────────────────────────
+#
+# SETUP — Agregar estos secrets en GitHub → Settings → Secrets → Actions:
+#
+#   SUPABASE_ACCESS_TOKEN     → Personal access token de Supabase
+#                               (supabase.com → Account → Access Tokens)
+#
+#   SUPABASE_PROJECT_ID       → ID del proyecto (lcmpmzlsjaaekdtnmqhd)
+#
+#   SUPABASE_DB_PASSWORD      → Password de la base de datos PostgreSQL
+#                               (Supabase Dashboard → Settings → Database → Database password)
+#
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: Deploy DB Migrations
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/migrations/**"
+
+jobs:
+  migrate:
+    name: Apply DB Migrations
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Link Supabase project
+        run: |
+          supabase link --project-ref ${{ secrets.SUPABASE_PROJECT_ID }} \
+            --password "${{ secrets.SUPABASE_DB_PASSWORD }}"
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+
+      - name: Run pending migrations
+        run: supabase db push
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
