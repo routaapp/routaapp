@@ -56,8 +56,8 @@ export default async function ExperienceDetailPage({ params }: Props) {
         duration_hours: Number(dbExp.duration_hours),
         max_capacity: dbExp.max_capacity,
         description:  dbExp.description,
-        includes:     [],      // TODO: agregar columna al schema
-        notIncludes:  [],
+        includes:     (dbExp as any).includes ?? [],   // TODO: agregar columna al schema
+        notIncludes:  (dbExp as any).notIncludes ?? [],
         images:       dbExp.images ?? [],
         providers: {
           id:            p?.id ?? "",

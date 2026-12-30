@@ -1,10 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, Suspense } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Logo from "@/components/ui/Logo";
+import BackHome from "@/components/ui/BackHome";
+import PasswordRules, { PasswordMatch } from "@/components/ui/PasswordRules";
 import { createClient } from "@/lib/supabase/client";
+import { EMAIL, passwordError } from "@/lib/validations";
 
 type AccountType = "traveler" | "provider";
 
@@ -20,62 +23,84 @@ function Spinner() {
 interface FormErrors {
   name?: string;
   email?: string;
+  confirmEmail?: string;
   password?: string;
   confirmPassword?: string;
 }
 
+type Field = keyof FormErrors;
+
+// El nombre de persona solo lleva letras; el de negocio admite números, pero no puede ser solo números
+function validateName(value: string, guia: boolean): string | undefined {
+  const name = value.trim();
+  if (!name) return guia ? "Escribe el nombre de tu negocio." : "Escribe tu nombre.";
+  if ((name.match(/\p{L}/gu)?.length ?? 0) < 2) return "El nombre debe tener letras, no solo números o símbolos.";
+  if (guia) return /^[\p{L}\p{M}\d\s.,&'-]+$/u.test(name) ? undefined : "No uses caracteres especiales (solo . , & ' -).";
+  return /^[\p{L}\p{M}\s'-]+$/u.test(name) ? undefined : "Tu nombre no puede llevar números ni caracteres especiales.";
+}
+
 function validateSignupForm(
-  name: string,
-  email: string,
-  password: string,
-  confirmPassword: string
+  values: { name: string; email: string; confirmEmail: string; password: string; confirmPassword: string },
+  guia: boolean
 ): FormErrors {
+  const { name, email, confirmEmail, password, confirmPassword } = values;
   const errors: FormErrors = {};
-  if (!name.trim() || name.trim().length < 2) errors.name = "Ingresa un nombre valido (minimo 2 caracteres).";
-  if (!email.trim()) {
-    errors.email = "El email es requerido.";
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    errors.email = "Ingresa un email valido.";
-  }
-  if (!password) {
-    errors.password = "La contrasena es requerida.";
-  } else if (password.length < 8) {
-    errors.password = "La contrasena debe tener al menos 8 caracteres.";
-  } else if (!/[A-Z]/.test(password) && !/[0-9]/.test(password)) {
-    errors.password = "Incluye al menos una mayuscula o un numero.";
-  }
-  if (password !== confirmPassword) errors.confirmPassword = "Las contrasenas no coinciden.";
+
+  const nameError = validateName(name, guia);
+  if (nameError) errors.name = nameError;
+
+  if (!email.trim()) errors.email = "El email es requerido.";
+  else if (!EMAIL.test(email.trim())) errors.email = "Ingresa un email válido, como tu@email.com.";
+
+  if (!confirmEmail.trim()) errors.confirmEmail = "Confirma tu email.";
+  else if (confirmEmail.trim().toLowerCase() !== email.trim().toLowerCase()) errors.confirmEmail = "Los emails no coinciden.";
+
+  const passwordIssue = passwordError(password);
+  if (passwordIssue) errors.password = passwordIssue;
+
+  if (!confirmPassword) errors.confirmPassword = "Confirma tu contraseña.";
+  else if (password !== confirmPassword) errors.confirmPassword = "Las contraseñas no coinciden.";
+
   return errors;
 }
 
-export default function SignupPage() {
+// El key reinicia el formulario (valores y alertas) al cambiar entre turista y guía
+function SignupByType() {
+  const guia = useSearchParams().get("guia") === "1";
+  return <SignupForm key={guia ? "guia" : "turista"} />;
+}
+
+function SignupForm() {
   const router = useRouter();
-  const [accountType, setAccountType] = useState<AccountType>("traveler");
+  // ?guia=1 registra guías y agencias; sin eso, turistas
+  const guia = useSearchParams().get("guia") === "1";
+  const accountType: AccountType = guia ? "provider" : "traveler";
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [confirmEmail, setConfirmEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [errors, setErrors] = useState<FormErrors>({});
+  // Un campo muestra su error cuando ya saliste de él (o al enviar)
+  const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [globalError, setGlobalError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  function clearFieldError(field: keyof FormErrors) {
-    setErrors((prev) => { const n = { ...prev }; delete n[field]; return n; });
-    setGlobalError(null);
+  const allErrors = validateSignupForm({ name, email, confirmEmail, password, confirmPassword }, guia);
+  const errors: FormErrors = {};
+  (Object.keys(allErrors) as Field[]).forEach((f) => { if (touched[f]) errors[f] = allErrors[f]; });
+
+  function touch(field: Field) {
+    setTouched((prev) => ({ ...prev, [field]: true }));
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setGlobalError(null);
 
-    const validationErrors = validateSignupForm(name, email, password, confirmPassword);
-    if (Object.keys(validationErrors).length > 0) {
-      setErrors(validationErrors);
-      return;
-    }
-    setErrors({});
+    setTouched({ name: true, email: true, confirmEmail: true, password: true, confirmPassword: true });
+    if (Object.keys(allErrors).length > 0) return;
     setLoading(true);
 
     const supabase = createClient();
@@ -137,17 +162,17 @@ export default function SignupPage() {
     );
   }
 
-  const ErrorMsg = ({ field }: { field: keyof FormErrors }) =>
-    errors[field] ? (
-      <p className="text-xs text-red-500 mt-1">{errors[field]}</p>
-    ) : null;
+  const ErrorMsg = ({ field }: { field: keyof FormErrors }) => (
+    <p className="h-4 mt-1 text-xs leading-4 text-red-500 truncate" title={errors[field]}>{errors[field]}</p>
+  );
 
   return (
     <div className="min-h-screen flex" style={{ backgroundColor: "var(--fondo)" }}>
       {/* Panel lateral */}
-      <div className="hidden lg:flex flex-col justify-between w-1/2 p-12" style={{ backgroundColor: "#2B5E41" }}>
+      <div className="hidden lg:flex flex-col justify-between w-1/2 p-12 sticky top-0 h-screen" style={{ backgroundColor: "#2B5E41" }}>
         <Link href="/"><Logo size="md" darkBg /></Link>
         <div className="text-white">
+          <p className="text-6xl font-extrabold mb-8 leading-none" style={{ color: "#6FCFAB" }}>{guia ? "Guías y agencias" : "Turista"}</p>
           <h2 className="text-4xl font-bold mb-4 leading-tight">
             {accountType === "traveler"
               ? "Descubre experiencias autenticas en LATAM"
@@ -168,29 +193,12 @@ export default function SignupPage() {
       </div>
 
       {/* Formulario */}
-      <div className="flex-1 flex items-center justify-center px-6 py-12">
+      <div className="relative flex-1 flex items-center justify-center px-6 py-16">
+        <BackHome />
         <div className="w-full max-w-sm">
           <div className="lg:hidden mb-8 flex justify-center"><Logo size="md" /></div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-1">Crear cuenta</h1>
-          <p className="text-gray-400 text-sm mb-6">Unete a Routa gratis</p>
-
-          {/* Toggle tipo de cuenta */}
-          <div className="flex rounded-xl overflow-hidden border border-gray-200 mb-6">
-            {(["traveler", "provider"] as AccountType[]).map((type) => (
-              <button
-                key={type}
-                type="button"
-                onClick={() => { setAccountType(type); setGlobalError(null); setErrors({}); }}
-                className="flex-1 py-3 text-sm font-semibold transition-colors"
-                style={{
-                  backgroundColor: accountType === type ? "#2B5E41" : "var(--superficie)",
-                  color: accountType === type ? "white" : "var(--texto-3)",
-                }}
-              >
-                {type === "traveler" ? "Soy turista" : "Soy proveedor"}
-              </button>
-            ))}
-          </div>
+          <h1 className="text-2xl font-bold text-gray-900 mb-1">{guia ? "Regístrate como guía o agencia" : "Regístrate"}</h1>
+          <p className="text-gray-400 text-sm mb-6">{guia ? "Publica tus experiencias gratis." : "Únete a Routa gratis."}</p>
 
           {/* Error global */}
           {globalError && (
@@ -199,7 +207,7 @@ export default function SignupPage() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <form onSubmit={handleSubmit} className="space-y-1" noValidate>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 {accountType === "provider" ? "Nombre de tu negocio" : "Nombre completo"}
@@ -207,7 +215,8 @@ export default function SignupPage() {
               <input
                 type="text"
                 value={name}
-                onChange={(e) => { setName(e.target.value); clearFieldError("name"); }}
+                onChange={(e) => { setName(e.target.value); setGlobalError(null); }}
+                onBlur={() => touch("name")}
                 required
                 autoComplete="name"
                 placeholder={accountType === "provider" ? "Tours Caribe Pro" : "Tu nombre"}
@@ -221,7 +230,8 @@ export default function SignupPage() {
               <input
                 type="email"
                 value={email}
-                onChange={(e) => { setEmail(e.target.value); clearFieldError("email"); }}
+                onChange={(e) => { setEmail(e.target.value); setGlobalError(null); }}
+                onBlur={() => touch("email")}
                 required
                 autoComplete="email"
                 placeholder="tu@email.com"
@@ -231,15 +241,31 @@ export default function SignupPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Contrasena</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Confirmar email</label>
+              <input
+                type="email"
+                value={confirmEmail}
+                onChange={(e) => { setConfirmEmail(e.target.value); setGlobalError(null); }}
+                onBlur={() => touch("confirmEmail")}
+                required
+                autoComplete="off"
+                placeholder="Repite tu email"
+                className={`w-full border rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 bg-white ${errors.confirmEmail ? "border-red-400" : "border-gray-200"}`}
+              />
+              <ErrorMsg field="confirmEmail" />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Contraseña</label>
               <div className="relative">
                 <input
                   type={showPassword ? "text" : "password"}
                   value={password}
-                  onChange={(e) => { setPassword(e.target.value); clearFieldError("password"); }}
+                  onChange={(e) => { setPassword(e.target.value); setGlobalError(null); }}
+                onBlur={() => touch("password")}
                   required
                   autoComplete="new-password"
-                  placeholder="Minimo 8 caracteres"
+                  placeholder="Mínimo 8 caracteres"
                   className={`w-full border rounded-xl px-4 py-3 pr-12 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 bg-white ${errors.password ? "border-red-400" : "border-gray-200"}`}
                 />
                 <button
@@ -250,28 +276,22 @@ export default function SignupPage() {
                   {showPassword ? "Ocultar" : "Ver"}
                 </button>
               </div>
-              <ErrorMsg field="password" />
-              {password && !errors.password && (
-                <div className="mt-1.5 flex gap-1">
-                  {[password.length >= 8, /[A-Z]/.test(password), /[0-9]/.test(password)].map((ok, i) => (
-                    <div key={i} className="flex-1 h-1 rounded-full" style={{ backgroundColor: ok ? "#3DAA7A" : "var(--borde)" }} />
-                  ))}
-                </div>
-              )}
+              <PasswordRules password={password} warn={!!errors.password} />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Confirmar contrasena</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Confirmar contraseña</label>
               <input
                 type={showPassword ? "text" : "password"}
                 value={confirmPassword}
-                onChange={(e) => { setConfirmPassword(e.target.value); clearFieldError("confirmPassword"); }}
+                onChange={(e) => { setConfirmPassword(e.target.value); setGlobalError(null); }}
+                onBlur={() => touch("confirmPassword")}
                 required
                 autoComplete="new-password"
-                placeholder="Repite tu contrasena"
+                placeholder="Repite tu contraseña"
                 className={`w-full border rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 bg-white ${errors.confirmPassword ? "border-red-400" : "border-gray-200"}`}
               />
-              <ErrorMsg field="confirmPassword" />
+              <PasswordMatch password={password} confirm={confirmPassword} warn={!!errors.confirmPassword} />
             </div>
 
             <button
@@ -280,37 +300,38 @@ export default function SignupPage() {
               className="w-full py-3.5 rounded-xl text-white font-semibold text-sm disabled:opacity-60 flex items-center justify-center gap-2"
               style={{ backgroundColor: "#E8694A" }}
             >
-              {loading ? <><Spinner /> Creando cuenta...</> : `Crear cuenta ${accountType === "provider" ? "como proveedor" : "gratis"}`}
+              {loading ? <><Spinner /> Registrando...</> : "Regístrate"}
             </button>
           </form>
 
-          {accountType === "traveler" && (
-            <div className="mt-5 rounded-xl border border-gray-200 p-4 text-center">
-              <p className="text-sm font-semibold text-gray-900">¿Eres guía o tienes una agencia?</p>
-              <p className="text-xs text-gray-500 mt-1">Lista tus experiencias gratis. Sin costo hasta tu primera reserva.</p>
-              <div className="flex justify-center gap-4 mt-3 text-sm font-semibold">
-                <button type="button" onClick={() => { setAccountType("provider"); setGlobalError(null); setErrors({}); }} style={{ color: "#E8694A" }}>
-                  Registrarme como proveedor
-                </button>
-                <Link href="/provider/register" className="hover:underline" style={{ color: "#3DAA7A" }}>Saber más →</Link>
-              </div>
-            </div>
-          )}
-
           <p className="text-center text-xs text-gray-400 mt-4">
             Al registrarte aceptas nuestros{" "}
-            <Link href="/terms" className="underline">Terminos</Link>{" "}
+            <Link href="/terms" className="underline">Términos</Link>{" "}
             y{" "}
             <Link href="/privacy" className="underline">Privacidad</Link>
           </p>
           <p className="text-center text-sm text-gray-500 mt-4">
             Ya tienes cuenta?{" "}
-            <Link href="/login" className="font-semibold hover:underline" style={{ color: "#3DAA7A" }}>
-              Iniciar sesion
+            <Link href={guia ? "/login?guia=1" : "/login"} className="font-semibold hover:underline" style={{ color: "#3DAA7A" }}>
+              Iniciar sesión
+            </Link>
+          </p>
+          <p className="text-center mt-3">
+            <Link href={guia ? "/signup" : "/signup?guia=1"} onClick={() => { setGlobalError(null); setTouched({}); }} className="text-sm font-semibold hover:underline" style={{ color: "#3DAA7A" }}>
+              {guia ? "Soy turista" : "¿Eres guía?"}
             </Link>
           </p>
         </div>
       </div>
     </div>
+  );
+}
+
+// useSearchParams necesita Suspense para que next build pueda generar la página
+export default function SignupPage() {
+  return (
+    <Suspense>
+      <SignupByType />
+    </Suspense>
   );
 }

@@ -28,7 +28,6 @@ const CATEGORIES = [
 export default function Navbar() {
   const t = useT();
   const [category, setCategory] = useState("");
-  const [menuOpen, setMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const pathname = usePathname();
@@ -102,141 +101,71 @@ export default function Navbar() {
           })}
         </div>
 
-        {/* User menu */}
-        <div className="hidden md:flex items-center gap-3">
-          {user ? (
-            <div className="relative" ref={userMenuRef}>
-              <button
-                onClick={() => setUserMenuOpen(!userMenuOpen)}
-                className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl hover:bg-gray-50 transition-colors"
-              >
-                <div
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
-                  style={{ backgroundColor: isProvider ? "#2B5E41" : "#E8694A" }}
-                >
-                  {getInitials(displayName)}
-                </div>
-                <div className="text-left">
-                  <p className="text-sm font-semibold text-gray-900 leading-tight">
-                    {displayName.split(" ")[0] || "Usuario"}
-                  </p>
-                  <p className="text-xs text-gray-400 leading-tight">
-                    {isProvider ? t("Proveedor", "Provider") : t("Turista", "Traveler")}
-                  </p>
-                </div>
-                <svg
-                  className={`w-4 h-4 text-gray-400 transition-transform ${userMenuOpen ? "rotate-180" : ""}`}
-                  fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"
-                >
-                  <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </button>
-
-              {userMenuOpen && (
-                <div className="absolute right-0 mt-2 w-52 bg-white rounded-2xl shadow-lg border border-gray-100 py-2 z-50">
-                  <div className="px-4 py-2 border-b border-gray-50 mb-1">
-                    <p className="text-sm font-semibold text-gray-900 truncate">{displayName}</p>
-                    <p className="text-xs text-gray-400 truncate">{user.email}</p>
-                  </div>
-                  {isProvider ? (
-                    <>
-                      <Link href="/dashboard" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
-                        <span>&#128202;</span> Dashboard
-                      </Link>
-                      <Link href="/dashboard/experiences" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
-                        <span>&#128506;</span> {t("Mis experiencias", "My experiences")}
-                      </Link>
-                      <Link href="/dashboard/bookings" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
-                        <span>&#128197;</span> {t("Reservas", "Bookings")}
-                      </Link>
-                    </>
-                  ) : (
-                    <>
-                      <Link href="/profile" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
-                        <span>&#128100;</span> {t("Mi perfil", "My profile")}
-                      </Link>
-                      <Link href="/profile/bookings" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
-                        <span>&#128197;</span> {t("Mis reservas", "My bookings")}
-                      </Link>
-                      <Link href="/profile/wishlist" onClick={() => setUserMenuOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">
-                        <span>&#129293;</span> {t("Tours guardados", "Saved tours")}
-                      </Link>
-                    </>
-                  )}
-                  <div className="border-t border-gray-50 mt-1 pt-1">
-                    <button onClick={handleLogout} className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-500 hover:bg-red-50">
-                      <span>&#128682;</span> {t("Cerrar sesion", "Log out")}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : (
+        {/* Acceso y menú */}
+        <div className="flex items-center gap-2" ref={userMenuRef}>
+          {!user && (
             <>
-              <Link href="/login" className="text-sm font-medium px-4 py-2 rounded-lg border border-gray-200 hover:border-green-400 transition-colors">
-                {t("Iniciar sesion", "Log in")}
+              <Link href="/login?guia=1" className="hidden sm:block text-sm font-semibold text-gray-900 px-3 py-2 rounded-full hover:bg-gray-100">
+                {t("¿Eres guía?", "Are you a guide?")}
               </Link>
-              <Link href="/signup" className="text-sm font-semibold px-4 py-2 rounded-lg text-white transition-opacity hover:opacity-90" style={{ backgroundColor: "#E8694A" }}>
-                {t("Registrarse", "Sign up")}
+              <Link href="/login" aria-label={t("Iniciar sesión o registrarse", "Log in or sign up")} className="w-10 h-10 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-800">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="10" r="3" /><path d="M6.5 18.5c1.2-2.4 3.2-3.5 5.5-3.5s4.3 1.1 5.5 3.5" strokeLinecap="round" /></svg>
               </Link>
             </>
           )}
-        </div>
-
-        {/* Mobile hamburger */}
-        <button className="md:hidden p-2 rounded-lg text-gray-600" onClick={() => setMenuOpen(!menuOpen)}>
-          <svg width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2">
-            {menuOpen
-              ? <path d="M6 6l12 12M18 6l-12 12" strokeLinecap="round" />
-              : <><line x1="3" y1="6" x2="21" y2="6" strokeLinecap="round" /><line x1="3" y1="12" x2="21" y2="12" strokeLinecap="round" /><line x1="3" y1="18" x2="21" y2="18" strokeLinecap="round" /></>
-            }
-          </svg>
-        </button>
-      </div>
-
-      {/* Mobile menu */}
-      {menuOpen && (
-        <div className="md:hidden border-t border-gray-100 px-4 py-4 flex flex-col gap-2 bg-white">
-          <Link href="/experiences" onClick={() => setMenuOpen(false)} className="text-sm font-medium text-gray-700 py-2">{t("Experiencias", "Experiences")}</Link>
-          <Link href="/destinations" onClick={() => setMenuOpen(false)} className="text-sm font-medium text-gray-700 py-2">{t("Destinos", "Destinations")}</Link>
-          {user ? (
-            <>
-              <div className="border-t border-gray-100 pt-3 mt-1 flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white" style={{ backgroundColor: isProvider ? "#2B5E41" : "#E8694A" }}>
+          <div className="relative">
+            <button
+              type="button"
+              aria-label="Menú"
+              aria-expanded={userMenuOpen}
+              onClick={() => setUserMenuOpen(!userMenuOpen)}
+              className="h-10 min-w-10 px-2.5 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center gap-2 text-gray-800"
+            >
+              <svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M2 4h14M2 9h14M2 14h14" /></svg>
+              {user && (
+                <span className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white" style={{ backgroundColor: isProvider ? "#2B5E41" : "#E8694A" }}>
                   {getInitials(displayName)}
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-gray-900">{displayName}</p>
-                  <p className="text-xs text-gray-400">{isProvider ? t("Proveedor", "Provider") : t("Turista", "Traveler")}</p>
-                </div>
+                </span>
+              )}
+            </button>
+
+            {userMenuOpen && (
+              <div onClick={() => setUserMenuOpen(false)} className="absolute right-0 mt-2 w-72 bg-white rounded-2xl shadow-xl border border-gray-100 py-2 z-50 text-sm text-gray-800">
+                {user && (
+                  <>
+                    <div className="px-5 py-2">
+                      <p className="font-semibold truncate">{displayName}</p>
+                      <p className="text-xs text-gray-400 truncate">{user.email}</p>
+                    </div>
+                    {(isProvider
+                      ? [["/dashboard", t("Dashboard", "Dashboard")], ["/dashboard/experiences", t("Mis experiencias", "My experiences")], ["/dashboard/bookings", t("Reservas", "Bookings")]]
+                      : [["/profile", t("Mi perfil", "My profile")], ["/profile/bookings", t("Mis reservas", "My bookings")], ["/profile/wishlist", t("Tours guardados", "Saved tours")]]
+                    ).map(([href, label]) => (
+                      <Link key={href} href={href} className="block px-5 py-2.5 hover:bg-gray-50">{label}</Link>
+                    ))}
+                    <hr className="my-2 mx-5 border-gray-200" />
+                  </>
+                )}
+                <Link href="/experiences" className="block px-5 py-2.5 hover:bg-gray-50">{t("Experiencias", "Experiences")}</Link>
+                <Link href="/contact" className="block px-5 py-2.5 hover:bg-gray-50">{t("Centro de ayuda", "Help center")}</Link>
+                <hr className="my-2 mx-5 border-gray-200" />
+                {user ? (
+                  <button onClick={handleLogout} className="w-full text-left px-5 py-2.5 text-red-500 hover:bg-red-50">{t("Cerrar sesión", "Log out")}</button>
+                ) : (
+                  <>
+                    <Link href="/login?guia=1" className="block px-5 py-2.5 hover:bg-gray-50">
+                      <p className="font-semibold">{t("¿Eres guía?", "Are you a guide?")}</p>
+                      <p className="text-gray-500">{t("Publica tus experiencias y genera ingresos.", "List your experiences and earn.")}</p>
+                    </Link>
+                    <hr className="my-2 mx-5 border-gray-200" />
+                    <Link href="/login" className="block px-5 py-2.5 hover:bg-gray-50">{t("Iniciar sesión o registrarse", "Log in or sign up")}</Link>
+                  </>
+                )}
               </div>
-              {isProvider ? (
-                <>
-                  <Link href="/dashboard" onClick={() => setMenuOpen(false)} className="text-sm text-gray-600 py-1.5">Dashboard</Link>
-                  <Link href="/dashboard/experiences" onClick={() => setMenuOpen(false)} className="text-sm text-gray-600 py-1.5">{t("Mis experiencias", "My experiences")}</Link>
-                </>
-              ) : (
-                <>
-                  <Link href="/profile" onClick={() => setMenuOpen(false)} className="text-sm text-gray-600 py-1.5">{t("Mi perfil", "My profile")}</Link>
-                  <Link href="/profile/bookings" onClick={() => setMenuOpen(false)} className="text-sm text-gray-600 py-1.5">{t("Mis reservas", "My bookings")}</Link>
-                </>
-              )}
-              <button onClick={() => { handleLogout(); setMenuOpen(false); }} className="text-sm text-red-500 py-1.5 text-left mt-1">
-                {t("Cerrar sesion", "Log out")}
-              </button>
-            </>
-          ) : (
-            <div className="flex gap-2 pt-2">
-              <Link href="/login" onClick={() => setMenuOpen(false)} className="flex-1 text-center text-sm font-medium py-2 rounded-lg border border-gray-200">
-                {t("Iniciar sesion", "Log in")}
-              </Link>
-              <Link href="/signup" onClick={() => setMenuOpen(false)} className="flex-1 text-center text-sm font-semibold py-2 rounded-lg text-white" style={{ backgroundColor: "#E8694A" }}>
-                {t("Registrarse", "Sign up")}
-              </Link>
-            </div>
-          )}
+            )}
+          </div>
         </div>
-      )}
+      </div>
     </nav>
   );
 }

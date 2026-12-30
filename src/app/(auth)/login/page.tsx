@@ -1,21 +1,20 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import Logo from "@/components/ui/Logo";
+import BackHome from "@/components/ui/BackHome";
 import { createClient } from "@/lib/supabase/client";
-
-type AccountType = "traveler" | "provider";
 
 const PANEL_CONTENT = {
   traveler: {
-    title: "Miles de experiencias\nte estan esperando",
-    subtitle: "Guias locales verificados. Pagos seguros. Aventuras reales en LATAM.",
+    title: "Miles de experiencias\nte están esperando",
+    subtitle: "Guías locales verificados. Pagos seguros. Aventuras reales en LATAM.",
   },
   provider: {
     title: "Gestiona tu negocio\ndesde cualquier lugar",
-    subtitle: "Dashboard completo. Reservas en tiempo real. Pagos automaticos.",
+    subtitle: "Dashboard completo. Reservas en tiempo real. Pagos automáticos.",
   },
 };
 
@@ -48,20 +47,26 @@ function validateLoginForm(email: string, password: string): string | null {
   return null;
 }
 
-export default function LoginPage() {
+// El key reinicia el formulario (valores y alertas) al cambiar entre turista y guía
+function LoginByType() {
+  const guia = useSearchParams().get("guia") === "1";
+  return <LoginForm key={guia ? "guia" : "turista"} />;
+}
+
+function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectTo = searchParams.get("redirect") ?? "/";
 
-  const [accountType, setAccountType] = useState<AccountType>("traveler");
+  // La misma pantalla sirve para turistas y, con ?guia=1, para guías
+  const guia = searchParams.get("guia") === "1";
+  const panel = PANEL_CONTENT[guia ? "provider" : "traveler"];
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [socialLoading, setSocialLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
-
-  const panel = PANEL_CONTENT[accountType];
 
   // Si ya tiene sesion activa, redirigir a su destino
   useEffect(() => {
@@ -121,7 +126,7 @@ export default function LoginPage() {
       provider,
       options: {
         redirectTo: `${window.location.origin}/auth/callback`,
-        queryParams: { account_type: accountType },
+        queryParams: { account_type: guia ? "provider" : "traveler" },
       },
     });
 
@@ -135,9 +140,10 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex" style={{ backgroundColor: "var(--fondo)" }}>
       {/* Panel lateral */}
-      <div className="hidden lg:flex flex-col justify-between w-1/2 p-12" style={{ backgroundColor: "#2B5E41" }}>
+      <div className="hidden lg:flex flex-col justify-between w-1/2 p-12 sticky top-0 h-screen" style={{ backgroundColor: "#2B5E41" }}>
         <Link href="/"><Logo size="md" darkBg /></Link>
         <div className="text-white">
+          <p className="text-6xl font-extrabold mb-8 leading-none" style={{ color: "#6FCFAB" }}>{guia ? "Guías y agencias" : "Turista"}</p>
           <h2 className="text-4xl font-bold mb-4 leading-tight whitespace-pre-line">{panel.title}</h2>
           <p className="text-green-200 text-lg">{panel.subtitle}</p>
         </div>
@@ -145,63 +151,39 @@ export default function LoginPage() {
       </div>
 
       {/* Formulario */}
-      <div className="flex-1 flex items-center justify-center px-6 py-10">
+      <div className="relative flex-1 flex items-center justify-center px-6 py-16">
+        <BackHome />
         <div className="w-full max-w-sm">
           <div className="lg:hidden mb-8 flex justify-center"><Logo size="md" /></div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-1">Bienvenido de vuelta</h1>
-          <p className="text-gray-400 text-sm mb-6">Inicia sesion en tu cuenta</p>
+          <h1 className="text-2xl font-bold text-gray-900 mb-1">Inicia sesión o regístrate</h1>
+          <p className="text-gray-400 text-sm mb-6">{guia ? "Acceso para guías y agencias." : "Para reservar y guardar experiencias."}</p>
 
-          {/* Toggle turista / proveedor */}
-          <div className="flex rounded-xl overflow-hidden border border-gray-200 mb-6">
-            {(["traveler", "provider"] as AccountType[]).map((type) => (
               <button
-                key={type}
                 type="button"
-                onClick={() => { setAccountType(type); setError(null); }}
-                className="flex-1 py-2.5 text-sm font-semibold transition-colors"
-                style={{
-                  backgroundColor: accountType === type ? "#2B5E41" : "var(--superficie)",
-                  color: accountType === type ? "white" : "var(--texto-3)",
-                }}
+                onClick={() => handleSocialLogin("google")}
+                disabled={!!socialLoading || loading}
+                className="w-full py-3 rounded-xl text-sm font-medium flex items-center justify-center gap-3 disabled:opacity-60 transition-opacity hover:bg-gray-50 mb-4"
+                style={{ backgroundColor: "var(--superficie)", color: "var(--texto-2)", border: "1px solid var(--borde)" }}
               >
-                {type === "traveler" ? "Soy turista" : "Soy proveedor"}
+                {socialLoading === "google" ? <Spinner /> : <GoogleIcon />}
+                Continuar con Google
               </button>
-            ))}
-          </div>
 
-          {/* Google OAuth */}
-          <button
-            type="button"
-            onClick={() => handleSocialLogin("google")}
-            disabled={!!socialLoading || loading}
-            className="w-full py-3 rounded-xl text-sm font-medium flex items-center justify-center gap-3 disabled:opacity-60 transition-opacity hover:bg-gray-50 mb-4"
-            style={{ backgroundColor: "var(--superficie)", color: "var(--texto-2)", border: "1px solid var(--borde)" }}
-          >
-            {socialLoading === "google" ? <Spinner /> : <GoogleIcon />}
-            Continuar con Google
-          </button>
+              <div className="relative my-4">
+                <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-gray-200" /></div>
+                <div className="relative flex justify-center text-xs text-gray-400">
+                  <span className="px-3 bg-[var(--fondo)]">o con tu email</span>
+                </div>
+              </div>
 
-          <div className="relative my-4">
-            <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-gray-200" /></div>
-            <div className="relative flex justify-center text-xs text-gray-400">
-              <span className="px-3 bg-[var(--fondo)]">o inicia sesion con email</span>
-            </div>
-          </div>
-
-          {/* Error global */}
-          {error && (
-            <div className="mb-4 px-4 py-3 rounded-xl text-sm text-red-700 bg-red-50 border border-red-200">
-              {error}
-            </div>
-          )}
-
-          <form onSubmit={handleLogin} className="space-y-4" noValidate>
+          <form onSubmit={handleLogin} className="space-y-3" noValidate>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => { setEmail(e.target.value); setError(null); }}
+                onBlur={() => { if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) setError("Ingresa un email válido, como tu@email.com."); }}
                 required
                 autoComplete="email"
                 placeholder="tu@email.com"
@@ -210,9 +192,9 @@ export default function LoginPage() {
             </div>
             <div>
               <div className="flex justify-between mb-1">
-                <label className="text-sm font-medium text-gray-700">Contrasena</label>
-                <Link href="/forgot-password" className="text-xs hover:underline" style={{ color: "#3DAA7A" }}>
-                  Olvidaste tu contrasena?
+                <label className="text-sm font-medium text-gray-700">Contraseña</label>
+                <Link href={guia ? "/forgot-password?guia=1" : "/forgot-password"} className="text-xs hover:underline" style={{ color: "#3DAA7A" }}>
+                  ¿Olvidaste tu contraseña?
                 </Link>
               </div>
               <div className="relative">
@@ -222,7 +204,7 @@ export default function LoginPage() {
                   onChange={(e) => { setPassword(e.target.value); setError(null); }}
                   required
                   autoComplete="current-password"
-                  placeholder="Minimo 6 caracteres"
+                  placeholder="Mínimo 6 caracteres"
                   className="w-full border border-gray-200 rounded-xl px-4 py-3 pr-12 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-green-400 bg-white"
                 />
                 <button
@@ -234,24 +216,38 @@ export default function LoginPage() {
                 </button>
               </div>
             </div>
+            {/* Línea reservada para la alerta: el botón no se mueve */}
+            <p className="h-4 text-xs leading-4 text-red-500 truncate" title={error ?? undefined}>{error}</p>
             <button
               type="submit"
               disabled={loading}
               className="w-full py-3.5 rounded-xl text-white font-semibold text-sm disabled:opacity-60 flex items-center justify-center gap-2"
               style={{ backgroundColor: "#E8694A" }}
             >
-              {loading ? <><Spinner /> Entrando...</> : (accountType === "provider" ? "Entrar al dashboard" : "Iniciar sesion")}
+              {loading ? <><Spinner /> Entrando...</> : "Iniciar sesión"}
             </button>
           </form>
 
-          <p className="text-center text-sm text-gray-500 mt-6">
-            No tienes cuenta?{" "}
-            <Link href="/signup" className="font-semibold hover:underline" style={{ color: "#3DAA7A" }}>
-              Registrate gratis
+          <Link href={guia ? "/signup?guia=1" : "/signup"} className="block w-full mt-3 py-3 rounded-xl text-center text-sm font-semibold text-gray-900 border border-gray-300 bg-white hover:bg-gray-50">
+            Regístrate
+          </Link>
+
+          <p className="text-center mt-6">
+            <Link href={guia ? "/login" : "/login?guia=1"} onClick={() => setError(null)} className="text-sm font-semibold hover:underline" style={{ color: "#3DAA7A" }}>
+              {guia ? "Soy turista" : "¿Eres guía?"}
             </Link>
           </p>
         </div>
       </div>
     </div>
+  );
+}
+
+// useSearchParams necesita Suspense para que next build pueda generar la página
+export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginByType />
+    </Suspense>
   );
 }

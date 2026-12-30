@@ -13,9 +13,12 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { Database } from "@/types/database";
+import { createMockClient } from "@/lib/mock/client";
+import { MOCK, MOCK_COOKIE } from "@/lib/mock/flag";
 
-export async function createClient() {
+export async function createClient(): Promise<ReturnType<typeof createServerClient<Database>>> {
   const cookieStore = await cookies();
+  if (MOCK) return createMockClient(() => cookieStore.get(MOCK_COOKIE)?.value) as any;
 
   return createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

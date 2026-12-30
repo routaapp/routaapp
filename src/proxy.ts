@@ -1,7 +1,38 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { mockUser } from "@/lib/mock/client";
+import { MOCK, MOCK_COOKIE } from "@/lib/mock/flag";
+
+const isProtected = (path: string) =>
+  path.startsWith("/dashboard") || path.startsWith("/profile") || path === "/login" || path === "/signup";
+
+// Simulación: ?como=turista|agencia|nadie cambia de usuario sin escribir contraseñas
+function mockProxy(request: NextRequest) {
+  const url = request.nextUrl.clone();
+  const como = url.searchParams.get("como");
+  if (como) {
+    url.searchParams.delete("como");
+    const response = NextResponse.redirect(url);
+    response.cookies.set(MOCK_COOKIE, como, { path: "/" });
+    return response;
+  }
+  const user = mockUser(request.cookies.get(MOCK_COOKIE)?.value);
+  const { pathname } = url;
+  if (!user && (pathname.startsWith("/dashboard") || pathname.startsWith("/profile"))) {
+    url.pathname = "/login";
+    url.searchParams.set("redirect", pathname);
+    return NextResponse.redirect(url);
+  }
+  if (user && (pathname === "/login" || pathname === "/signup")) {
+    url.pathname = user.user_metadata.role === "provider" ? "/dashboard" : "/";
+    return NextResponse.redirect(url);
+  }
+  return NextResponse.next();
+}
 
 export async function proxy(request: NextRequest) {
+  if (MOCK) return mockProxy(request);
+  if (!isProtected(request.nextUrl.pathname)) return NextResponse.next();
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -64,10 +95,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    "/dashboard/:path*",
-    "/profile/:path*",
-    "/login",
-    "/signup",
-  ],
+  matcher: ["/((?!_next|api|.*\\..*).*)"],
 };

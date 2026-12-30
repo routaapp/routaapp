@@ -35,7 +35,7 @@ export default function ProviderRegisterPage() {
         </p>
         <div className="flex flex-col sm:flex-row justify-center gap-3">
           <Link
-            href="/signup?type=provider"
+            href="/signup?guia=1"
             className="px-8 py-4 rounded-xl font-semibold text-white text-base"
             style={{ backgroundColor: "#E8694A" }}
           >
@@ -88,7 +88,7 @@ export default function ProviderRegisterPage() {
             Crea tu perfil de proveedor hoy. Es gratis y solo toma 2 minutos.
           </p>
           <Link
-            href="/signup?type=provider"
+            href="/signup?guia=1"
             className="inline-block px-10 py-4 rounded-xl font-semibold text-green-800 bg-white hover:bg-green-50 transition-colors"
           >
             Crear cuenta de proveedor →

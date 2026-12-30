@@ -90,12 +90,20 @@ const DEPARTURES: Record<string, [string, string]> = {
   "Playas de Manuel Antonio": ["8:30 a. m.", "Entrada del parque"],
 };
 
+// [lugares libres, cupo total] de ejemplo, en el mismo orden que ROWS
+const SPOTS: [number, number][] = [
+  [14, 20], [9, 12], [3, 25], [6, 8], [10, 15], [2, 10], [40, 60], [12, 12],
+  [18, 25], [7, 30], [5, 10], [11, 15], [4, 12], [16, 20],
+  [3, 15], [8, 10], [22, 40], [13, 30], [6, 20], [15, 15], [9, 20], [2, 12], [17, 25],
+];
+
 export const MOCK_EXPERIENCES = ROWS.map(([country, title, location, price, category, emoji, duration, tags], i) => ({
   id: `mock-${i + 1}`, country, title, location, price, category, emoji, duration, tags,
   imageUrl: PHOTOS[title],
   departureTime: DEPARTURES[title]?.[0],
   departurePoint: DEPARTURES[title]?.[1],
   // Cupos y días de salida de ejemplo (0 = domingo)
-  maxPeople: [6, 12, 20][i % 3],
+  spotsLeft: SPOTS[i][0],
+  capacity: SPOTS[i][1],
   days: i % 2 ? [0, 5, 6] : [0, 1, 2, 3, 4, 5, 6],
 }));

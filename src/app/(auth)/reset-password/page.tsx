@@ -1,10 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Logo from "@/components/ui/Logo";
+import BackHome from "@/components/ui/BackHome";
+import PasswordRules, { PasswordMatch } from "@/components/ui/PasswordRules";
 import { createClient } from "@/lib/supabase/client";
+import { passwordError } from "@/lib/validations";
 
 function Spinner() {
   return (
@@ -23,19 +26,25 @@ export default function ResetPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [guia, setGuia] = useState<boolean | null>(null);
+  const [touched, setTouched] = useState({ password: false, confirm: false });
+
+  // El enlace del correo ya inicia sesión: el rol de la cuenta dice quién es
+  useEffect(() => {
+    createClient().auth.getUser().then(({ data }) => setGuia(data.user?.user_metadata?.role === "provider"));
+  }, []);
+
+  const passwordMsg = touched.password ? passwordError(password) : undefined;
+  const confirmMsg = !touched.confirm ? undefined
+    : !confirmPassword ? "Confirma tu contraseña."
+    : password !== confirmPassword ? "Las contraseñas no coinciden." : undefined;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
 
-    if (password.length < 8) {
-      setError("La contraseña debe tener al menos 8 caracteres.");
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError("Las contraseñas no coinciden.");
-      return;
-    }
+    setTouched({ password: true, confirm: true });
+    if (passwordError(password) || password !== confirmPassword) return;
 
     setLoading(true);
     const supabase = createClient();
@@ -55,9 +64,10 @@ export default function ResetPasswordPage() {
     <div className="min-h-screen flex" style={{ backgroundColor: "var(--fondo)" }}>
 
       {/* Panel izquierdo */}
-      <div className="hidden lg:flex flex-col justify-between w-1/2 p-12" style={{ backgroundColor: "#2B5E41" }}>
+      <div className="hidden lg:flex flex-col justify-between w-1/2 p-12 sticky top-0 h-screen" style={{ backgroundColor: "#2B5E41" }}>
         <Link href="/"><Logo size="md" darkBg /></Link>
         <div className="text-white">
+          <p className={`text-6xl font-extrabold mb-8 leading-none ${guia === null ? "invisible" : ""}`} style={{ color: "#6FCFAB" }}>{guia ? "Guías y agencias" : "Turista"}</p>
           <h2 className="text-4xl font-bold mb-4 leading-tight">
             Nueva contraseña,<br />nueva aventura
           </h2>
@@ -69,7 +79,8 @@ export default function ResetPasswordPage() {
       </div>
 
       {/* Panel derecho */}
-      <div className="flex-1 flex items-center justify-center px-6 py-12">
+      <div className="relative flex-1 flex items-center justify-center px-6 py-16">
+        <BackHome />
         <div className="w-full max-w-sm">
 
           <div className="lg:hidden mb-8 flex justify-center">
@@ -102,7 +113,7 @@ export default function ResetPasswordPage() {
                 </div>
               )}
 
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form onSubmit={handleSubmit} className="space-y-1" noValidate>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Nueva contraseña</label>
                   <div className="relative">
@@ -110,6 +121,7 @@ export default function ResetPasswordPage() {
                       type={showPassword ? "text" : "password"}
                       value={password}
                       onChange={e => { setPassword(e.target.value); setError(null); }}
+                      onBlur={() => setTouched(v => ({ ...v, password: true }))}
                       required
                       placeholder="Mínimo 8 caracteres"
                       className="w-full border border-gray-200 rounded-xl px-4 py-3 pr-12 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 bg-white"
@@ -122,13 +134,7 @@ export default function ResetPasswordPage() {
                       {showPassword ? "Ocultar" : "Ver"}
                     </button>
                   </div>
-                  {password && (
-                    <div className="mt-1.5 flex gap-1">
-                      {[password.length >= 8, /[A-Z]/.test(password), /[0-9]/.test(password)].map((ok, i) => (
-                        <div key={i} className="flex-1 h-1 rounded-full" style={{ backgroundColor: ok ? "#3DAA7A" : "var(--borde)" }} />
-                      ))}
-                    </div>
-                  )}
+                  <PasswordRules password={password} warn={!!passwordMsg} />
                 </div>
 
                 <div>
@@ -137,10 +143,12 @@ export default function ResetPasswordPage() {
                     type={showPassword ? "text" : "password"}
                     value={confirmPassword}
                     onChange={e => { setConfirmPassword(e.target.value); setError(null); }}
+                    onBlur={() => setTouched(v => ({ ...v, confirm: true }))}
                     required
                     placeholder="Repite tu contraseña"
                     className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-green-400 bg-white"
                   />
+                  <PasswordMatch password={password} confirm={confirmPassword} warn={!!confirmMsg} />
                 </div>
 
                 <button

@@ -21,6 +21,9 @@ interface ExperienceCardProps {
   departureTime?: string;
   /** Punto de salida */
   departurePoint?: string;
+  /** Lugares que quedan libres y cupo total de la salida */
+  spotsLeft?: number;
+  capacity?: number;
   badge?: string;
   providerName?: string;
   /** Destino del clic. Por defecto, el detalle de la experiencia. */
@@ -49,10 +52,10 @@ const categoryEmojis: Record<string, string> = {
   otro:        "&#10024;",
 };
 
-// Aparece suavemente al cargar; mientras tanto (o si falla) se ve el emoji de fondo
-function CardImage({ src }: { src: string }) {
+// Aparece suavemente al cargar; mientras tanto se ve el color de fondo y, si falla, el emoji
+function CardImage({ src, fallback }: { src: string; fallback: string }) {
   const [state, setState] = useState<"loading" | "ok" | "error">("loading");
-  if (state === "error") return null;
+  if (state === "error") return <span dangerouslySetInnerHTML={{ __html: fallback }} />;
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
@@ -70,7 +73,7 @@ function CardImage({ src }: { src: string }) {
 
 export default function ExperienceCard({
   id, title, location, price, rating, reviews,
-  category, emoji, imageUrl, duration, departureTime, departurePoint, badge, providerName, href,
+  category, emoji, imageUrl, duration, departureTime, departurePoint, spotsLeft, capacity, badge, providerName, href,
 }: ExperienceCardProps) {
   const color = categoryColors[category] ?? "#6B7280";
   const resolvedEmoji = emoji ?? categoryEmojis[category] ?? "&#10024;";
@@ -92,8 +95,9 @@ export default function ExperienceCard({
           className="h-48 flex items-center justify-center text-6xl relative overflow-hidden"
           style={{ backgroundColor: `${color}15` }}
         >
-          <span dangerouslySetInnerHTML={{ __html: emoji ?? resolvedEmoji }} />
-          {imageUrl && <CardImage src={imageUrl} />}
+          {imageUrl
+            ? <CardImage src={imageUrl} fallback={resolvedEmoji} />
+            : <span dangerouslySetInnerHTML={{ __html: resolvedEmoji }} />}
 
           {badge && (
             <span
@@ -135,9 +139,22 @@ export default function ExperienceCard({
             </div>
           )}
 
+          {spotsLeft != null && capacity != null && (
+            <p
+              className="mt-2 text-xs font-semibold"
+              style={{ color: spotsLeft <= 3 ? "var(--aviso)" : "var(--verde-texto)" }}
+            >
+              &#128101; {spotsLeft === 0
+                ? t("Agotado", "Sold out")
+                : spotsLeft === 1
+                  ? t(`Queda 1 lugar de ${capacity}`, `1 of ${capacity} spots left`)
+                  : t(`Quedan ${spotsLeft} de ${capacity} lugares`, `${spotsLeft} of ${capacity} spots left`)}
+            </p>
+          )}
+
           <div className="flex items-center justify-between mt-auto pt-3">
             <p className="font-bold text-gray-900">
-              <span style={{ color }} className="text-lg">${price}</span>
+              <span className="text-lg">${price}</span>
               <span className="text-xs font-normal text-gray-400 ml-1">USD/{t("persona", "person")}</span>
             </p>
             {rating != null && (

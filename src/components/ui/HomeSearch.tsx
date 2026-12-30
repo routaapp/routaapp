@@ -38,12 +38,12 @@ function detectCountry() {
 type Experience = (typeof MOCK_EXPERIENCES)[number];
 
 function Card({ item }: { item: Experience }) {
-  const { country, tags: _tags, maxPeople: _max, days: _days, ...x } = item;
+  const { country, tags: _tags, days: _days, ...x } = item;
   const t = useT();
-  return <ExperienceCard {...x} location={`${x.location}, ${t(country, COUNTRY_EN[country] ?? country)}`} href="#" />;
+  return <ExperienceCard {...x} location={`${x.location}, ${t(country, COUNTRY_EN[country] ?? country)}`} />;
 }
 
-function Row({ title, items }: { title: string; items: Experience[] }) {
+function Row({ title, items, slide }: { title: string; items: Experience[]; slide: boolean }) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const move = (dir: number) => ref.current?.scrollBy({ left: dir * (ref.current.clientWidth + 16), behavior: "smooth" });
@@ -100,12 +100,12 @@ function Row({ title, items }: { title: string; items: Experience[] }) {
         onDragStart={(e) => e.preventDefault()}
         // Soltar después de arrastrar no debe abrir la tarjeta
         onClickCapture={(e) => { if (dragged.current) { e.preventDefault(); e.stopPropagation(); } }}
-        className={few ? "flex flex-col sm:flex-row justify-center gap-8 pb-3" : "flex gap-4 overflow-x-auto snap-x snap-mandatory pb-3"}>
+        className={few ? "flex flex-col sm:flex-row justify-center gap-8 pb-3" : "flex gap-4 overflow-x-auto snap-x snap-mandatory pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"}>
         {items.map((item, i) => (
           <div
             key={item.id}
-            className={`card-in ${few ? "w-full sm:flex-1 sm:max-w-sm" : "flex-shrink-0 snap-start w-full sm:w-[calc((100%-1rem)/2)] md:w-[calc((100%-2rem)/3)] lg:w-[calc((100%-3rem)/4)]"}`}
-            style={{ animationDelay: `${Math.min(i, 5) * 130}ms` }}
+            className={`${slide ? "card-in" : "card-fade"} ${few ? "w-full sm:flex-1 sm:max-w-sm" : "flex-shrink-0 snap-start w-full sm:w-[calc((100%-1rem)/2)] md:w-[calc((100%-2rem)/3)] lg:w-[calc((100%-3rem)/4)]"}`}
+            style={{ animationDelay: `${Math.min(i, 5) * (slide ? 130 : 60)}ms` }}
           >
             <Card item={item} />
           </div>
@@ -118,8 +118,12 @@ function Row({ title, items }: { title: string; items: Experience[] }) {
 export default function HomeSearch() {
   const t = useT();
   const countryName = (name: string) => t(name, COUNTRY_EN[name] ?? name);
-  const [country, setCountry] = useState("");
-  const [countryText, setCountryText] = useState("");
+  // Arranca en el país de lanzamiento para que las tarjetas salgan desde el primer pintado
+  const [country, setCountry] = useState("República Dominicana");
+  const [countryText, setCountryText] = useState("República Dominicana");
+  // Solo un cambio de país anima desde la derecha; la carga inicial aparece suave
+  const [changed, setChanged] = useState(false);
+  const picked = useRef(false);
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState("");
   const [people, setPeople] = useState("");
@@ -144,10 +148,11 @@ export default function HomeSearch() {
       .then(({ country: code }) => (code ? COUNTRY_BY_CODE[code] ?? "" : detectCountry()))
       .catch(() => detectCountry())
       .then((found) => {
-        if (!found) return;
         // No pisar el país si el turista ya eligió uno
-        setCountry((current) => current || found);
-        setCountryText((current) => current || found);
+        if (!found || found === "República Dominicana" || picked.current) return;
+        setChanged(true);
+        setCountry(found);
+        setCountryText(found);
       });
   }, []);
 
@@ -155,6 +160,8 @@ export default function HomeSearch() {
   const options = COUNTRIES.filter((c) => countryText === country || clean(`${c.name} ${countryName(c.name)}`).includes(clean(countryText)));
 
   function pick(name: string) {
+    picked.current = true;
+    if (name !== country) setChanged(true);
     setCountry(name);
     setCountryText(name);
     setOpen(false);
@@ -169,7 +176,7 @@ export default function HomeSearch() {
   const results = inCountry.filter(
     (x) =>
       (!date || x.days.includes(new Date(`${date}T12:00`).getDay())) &&
-      (!people || x.maxPeople >= Number(people)),
+      (!people || x.spotsLeft >= Number(people)),
   );
   const filtering = Boolean(date || people);
 
@@ -252,6 +259,7 @@ export default function HomeSearch() {
             ROWS.slice(0, inCountry.length > 3 ? ROWS.length : 1).map((row, i) => (
               <Row
                 key={`${country}-${i}`}
+                slide={changed}
                 title={t(row.title(country), row.en(countryName(country)))}
                 items={inCountry.filter((x) => !row.categories || row.categories.includes(x.category))}
               />

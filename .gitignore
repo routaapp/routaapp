@@ -47,3 +47,6 @@ next-env.d.ts
 
 # contiene un token: no subir
 scripts/push-github.sh
+
+# guia de diseño, solo local
+docs/
