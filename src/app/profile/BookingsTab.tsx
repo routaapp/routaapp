@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 
 export type Booking = {
@@ -8,6 +8,7 @@ export type Booking = {
   status: "confirmed" | "pending" | "completed" | "cancelled";
   total_amount: number;
   participants: number;
+  created_at: string;
   departures: { departure_date: string } | null;
   experiences: { title: string; location: string; images?: string[] | null } | null;
 };
@@ -15,7 +16,7 @@ export type Booking = {
 const STATUS = {
   confirmed: { label: "Confirmada", bg: "var(--ok-bg)", color: "var(--ok)" },
   pending: { label: "Pendiente", bg: "var(--aviso-bg)", color: "var(--aviso)" },
-  completed: { label: "Completada", bg: "var(--gris-bg)", color: "var(--texto-2)" },
+  completed: { label: "Completada", bg: "#fff", color: "#111827" },
   cancelled: { label: "Cancelada", bg: "var(--error-bg)", color: "var(--error)" },
 };
 
@@ -28,20 +29,28 @@ function countdown(date: string) {
 }
 
 const FILTERS = [
-  { id: "todas", label: "Todas", match: () => true },
-  { id: "proximas", label: "Próximas", match: (s: Booking["status"]) => s === "confirmed" || s === "pending" },
-  { id: "completadas", label: "Completadas", match: (s: Booking["status"]) => s === "completed" },
-  { id: "canceladas", label: "Canceladas", match: (s: Booking["status"]) => s === "cancelled" },
+  { id: "todas", label: "Todas", color: "#3DAA7A", text: "#fff", match: () => true },
+  { id: "proximas", label: "Próximas", color: "#FACC15", text: "#422006", match: (s: Booking["status"]) => s === "confirmed" || s === "pending" },
+  { id: "completadas", label: "Completadas", color: "#fff", text: "#111827", line: "#6B7280", match: (s: Booking["status"]) => s === "completed" },
+  { id: "canceladas", label: "Canceladas", color: "#DC2626", text: "#fff", match: (s: Booking["status"]) => s === "cancelled" },
 ];
 const PAGE = 6;
 const rank = (b: Booking) => (b.status === "completed" ? 1 : b.status === "cancelled" ? 2 : 0);
 const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+// Filtro y búsqueda se recuerdan al volver de una reserva
+const recall = (key: string, fallback: string) => (typeof window === "undefined" ? fallback : sessionStorage.getItem(key) ?? fallback);
+
 const dateOf = (b: Booking) => b.departures?.departure_date ?? "";
 
 export default function BookingsTab({ bookings }: { bookings: Booking[] }) {
-  const [filter, setFilter] = useState("todas");
-  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState(() => recall("routa:filtro", "todas"));
+  const [search, setSearch] = useState(() => recall("routa:busqueda", ""));
   const [limit, setLimit] = useState(PAGE);
+
+  useEffect(() => {
+    sessionStorage.setItem("routa:filtro", filter);
+    sessionStorage.setItem("routa:busqueda", search);
+  }, [filter, search]);
 
   const active = FILTERS.find((f) => f.id === filter)!;
   const needle = plain(search.trim());
@@ -68,7 +77,7 @@ export default function BookingsTab({ bookings }: { bookings: Booking[] }) {
           onChange={(e) => { setFilter(e.target.value); setLimit(PAGE); }}
           aria-label="Filtrar reservas"
           className="sm:hidden w-full rounded-full border-2 bg-white px-4 py-2.5 text-sm font-semibold cursor-pointer"
-          style={{ borderColor: "#E8694A" }}
+          style={{ borderColor: active.line ?? active.color }}
         >
           {FILTERS.map((f) => (
             <option key={f.id} value={f.id}>{f.label} ({bookings.filter((b) => f.match(b.status)).length})</option>
@@ -83,8 +92,8 @@ export default function BookingsTab({ bookings }: { bookings: Booking[] }) {
                 type="button"
                 aria-pressed={on}
                 onClick={() => { setFilter(f.id); setLimit(PAGE); }}
-                className={`shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all ${on ? "text-white" : "bg-white text-gray-600 border-gray-200 hover:-translate-y-0.5"}`}
-                style={on ? { backgroundColor: "#E8694A", borderColor: "#E8694A" } : undefined}
+                className={`shrink-0 rounded-full border-2 px-4 py-1.5 text-sm font-semibold transition-all ${on ? "shadow-md -translate-y-0.5" : "bg-white text-gray-600 hover:-translate-y-0.5"}`}
+                style={{ borderColor: f.line ?? f.color, ...(on && { backgroundColor: f.color, color: f.text }) }}
               >
                 {f.label} ({bookings.filter((b) => f.match(b.status)).length})
               </button>
@@ -111,7 +120,7 @@ export default function BookingsTab({ bookings }: { bookings: Booking[] }) {
               <div className="flex-1 p-5">
                 <div className="flex items-start justify-between gap-3">
                   <h3 className="font-bold text-gray-900">{b.experiences?.title ?? "Experiencia"}</h3>
-                  <span className="px-3 py-1 rounded-full text-xs font-semibold shrink-0" style={{ backgroundColor: status.bg, color: status.color }}>{status.label}</span>
+                  <span className="px-3 py-1 rounded-full text-xs font-semibold shrink-0 border border-black/10" style={{ backgroundColor: status.bg, color: status.color }}>{status.label}</span>
                 </div>
                 <p className="text-sm text-gray-400 mt-0.5">📍 {b.experiences?.location}</p>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-sm text-gray-600">

@@ -4,11 +4,14 @@ import { MOCK } from "@/lib/mock/flag";
 import { Panel, Data } from "@/components/ui/Draft";
 import { db } from "@/lib/mock/db";
 import { ticketCode } from "@/lib/ticket";
+import { cookies } from "next/headers";
+import { paidCookie, paymentState } from "@/lib/mock/payments";
+import { departurePoints, notesCookie, pointCookie } from "@/lib/mock/point";
 
 const RESULTS: Record<string, [boolean, string]> = {
   confirmed: [true, "Ticket válido"],
   completed: [false, "Este ticket ya se usó"],
-  pending: [false, "La salida todavía no está confirmada"],
+  pending: [false, "Falta completar el pago: no puede subir"],
   cancelled: [false, "Reserva cancelada: no puede subir"],
 };
 
@@ -16,12 +19,18 @@ export default async function CheckIn({ searchParams }: { searchParams: Promise<
   if (!MOCK) notFound(); // borrador: no existe fuera de la simulación
   const { code = "", llego } = await searchParams;
   const typed = code.trim().replace(/^#/, "").toUpperCase();
-  const booking = db.bookings.find((b) => ticketCode(b.id) === typed);
+  const found = db.bookings.find((b) => ticketCode(b.id) === typed);
+  const trip = db.departures.find((d) => d.id === found?.departure_id)?.departure_date;
+  const paidAll = found?.status === "pending" && trip && paymentState(found.total_amount, found.created_at, trip, (await cookies()).get(paidCookie(found.id))?.value).done;
+  const booking = found && paidAll ? { ...found, status: "confirmed" } : found;
   const exp = booking && db.experiences.find((x) => x.id === booking.experience_id);
   const dep = booking && db.departures.find((d) => d.id === booking.departure_id);
   const [ok, message] = booking
     ? llego && booking.status === "confirmed" ? [true, "Llegada registrada"] : RESULTS[booking.status]
     : [false, "No existe ningún ticket con ese código"];
+  const jar = await cookies();
+  const meeting = exp && departurePoints(exp.id, jar.get(pointCookie(exp.id))?.value);
+  const notes = exp && jar.get(notesCookie(exp.id))?.value;
   const color = ok ? "#3DAA7A" : "#E8694A";
 
   return (
@@ -46,7 +55,9 @@ export default async function CheckIn({ searchParams }: { searchParams: Promise<
                 ["Turista", booking.traveler_id === "user-turista" ? "Ana Turista" : "Turista de ejemplo"],
                 ["Experiencia", exp.title],
                 ["Fecha", dep.departure_date],
-                ["Hora", dep.departure_time.slice(0, 5)],
+                ["Hora", meeting!.time],
+                ["Punto de salida", meeting!.place],
+                ...(notes ? [["Alergias o peticiones", notes] as [string, string]] : []),
                 ["Personas", booking.participants],
               ]} />
               {booking.status === "confirmed" && !llego && (

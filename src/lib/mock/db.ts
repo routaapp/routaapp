@@ -33,7 +33,8 @@ function build(): Record<string, Row[]> {
   const departures = experiences.flatMap((x, i) =>
     [3, 10, 17].map((offset, k) => ({
       id: `dep-${i + 1}-${k + 1}`, experience_id: x.id, provider_id: x.provider_id,
-      departure_date: day(offset + (i % 4)), departure_time: "08:00:00", price_override: null,
+      // la salida de la reserva pendiente va lejos: con menos de 15 días no hay pago parcial
+      departure_date: day(i === 1 && k === 0 ? 45 : offset + (i % 4)), departure_time: "08:00:00", price_override: null,
       capacity: x.max_capacity,
       spots_taken: k === 0 ? x.max_capacity - MOCK_EXPERIENCES[i].spotsLeft : k,
       status: "active", notes: null, created_at: stamp(-10),

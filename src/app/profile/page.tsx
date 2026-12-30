@@ -9,8 +9,23 @@ import InfoTab, { type Profile } from "./InfoTab";
 import BookingsTab, { type Booking } from "./BookingsTab";
 import SavedTab, { type Saved } from "./SavedTab";
 import Avatar from "./Avatar";
+import ReviewsTab from "./ReviewsTab";
+import { MOCK } from "@/lib/mock/flag";
+import { listReviews } from "@/lib/mock/reviews";
+import { paidCookie, paymentState } from "@/lib/mock/payments";
 
-type Tab = "info" | "reservas" | "guardados";
+// En la simulación, una reserva pendiente ya pagada completa se muestra confirmada
+function withPayments(list: Booking[]) {
+  if (!MOCK) return list;
+  return list.map((b) => {
+    const cookie = document.cookie.match(new RegExp(`${paidCookie(b.id)}=(\\d+)`))?.[1];
+    const trip = b.departures?.departure_date;
+    const done = b.status === "pending" && trip && paymentState(b.total_amount, b.created_at, trip, cookie).done;
+    return done ? { ...b, status: "confirmed" as const } : b;
+  });
+}
+
+type Tab = "info" | "reservas" | "guardados" | "resenas";
 
 function Empty({ icon, title }: { icon: string; title: string }) {
   return (
@@ -27,7 +42,7 @@ function Empty({ icon, title }: { icon: string; title: string }) {
 function ProfileView() {
   const router = useRouter();
   const query = useSearchParams().get("tab");
-  const tab: Tab = query === "reservas" || query === "guardados" ? query : "info";
+  const tab: Tab = query === "reservas" || query === "guardados" || (MOCK && query === "resenas") ? query : "info";
   const [profile, setProfile] = useState<Profile | null>(null);
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [saved, setSaved] = useState<Saved[]>([]);
@@ -46,7 +61,7 @@ function ProfileView() {
           .select("id, experiences(id, title, location, base_price, images)")
           .eq("user_id", user.id).order("created_at", { ascending: false }),
       ]);
-      setBookings((b.data as unknown as Booking[]) ?? []);
+      setBookings(withPayments((b.data as unknown as Booking[]) ?? []));
       setSaved((w.data as unknown as Saved[]) ?? []);
       const m = user.user_metadata ?? {};
       setPhoto(m.avatar_url ?? "");
@@ -77,6 +92,8 @@ function ProfileView() {
     ["reservas", "🎒", "Mis reservas", "#E8694A", bookings.length],
     ["guardados", "💚", "Guardados", "#3DAA7A", saved.filter((i) => !i.off).length],
   ];
+  // Las reseñas todavía solo existen en la simulación
+  if (MOCK) tabs.push(["resenas", "⭐", "Mis reseñas", "#D97706", listReviews().length]);
 
   return (
     <div style={{ backgroundColor: "var(--fondo)", minHeight: "100vh" }}>
@@ -90,7 +107,7 @@ function ProfileView() {
           </div>
         </div>
 
-        <div role="tablist" className="grid grid-cols-3 gap-3 my-5">
+        <div role="tablist" className={`grid gap-3 my-5 ${MOCK ? "grid-cols-2 md:grid-cols-4" : "grid-cols-3"}`}>
           {tabs.map(([id, icon, label, color, count]) => {
             const on = tab === id;
             return (
@@ -119,6 +136,7 @@ function ProfileView() {
         <div key={tab} role="tabpanel" className="card-fade">
           {tab === "info" && <InfoTab profile={profile} onChange={setProfile} />}
           {tab === "reservas" && (bookings.length ? <BookingsTab bookings={bookings} /> : <Empty icon="🗺️" title="Todavía no tienes reservas" />)}
+          {tab === "resenas" && <ReviewsTab />}
           {tab === "guardados" && (saved.length ? <SavedTab items={saved} onToggle={toggleSaved} /> : <Empty icon="🤍" title="Todavía no tienes guardados" />)}
         </div>
       </div>

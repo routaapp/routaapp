@@ -1,15 +1,19 @@
-import Draft, { Panel, Button } from "@/components/ui/Draft";
+import Draft from "@/components/ui/Draft";
+import { redirect } from "next/navigation";
+import ReviewForm from "./ReviewForm";
+import { db } from "@/lib/mock/db";
 
-export default function NewReview() {
+export default async function NewReview({ searchParams }: { searchParams: Promise<{ booking?: string; from?: string }> }) {
+  const { booking, from } = await searchParams;
+  // Solo se reseñan reservas propias y completadas
+  const own = db.bookings.filter((x) => x.traveler_id === "user-turista" && x.status === "completed");
+  const b = booking ? own.find((x) => x.id === booking) : own[0];
+  if (!b) redirect("/profile?tab=reservas");
+  const exp = db.experiences.find((x) => x.id === b.experience_id)!;
+  const agency = db.providers.find((x) => x.id === exp.provider_id)?.business_name;
   return (
-    <Draft title="¿Cómo te fue?" subtitle="Excursión a Los Haitises · Samaná Tours">
-      <Panel title="Tu calificación">
-        <p className="text-3xl tracking-widest">☆☆☆☆☆</p>
-      </Panel>
-      <Panel title="Cuéntalo">
-        <textarea rows={4} placeholder="¿Qué fue lo mejor? ¿Qué mejorarías?" className="w-full border border-gray-200 rounded-xl p-3 text-sm focus:outline-none" />
-      </Panel>
-      <Button>Publicar reseña</Button>
+    <Draft title="¿Cómo te fue?" subtitle={`${exp.title} · ${agency}`} back={from === "resenas" ? "/profile?tab=resenas" : `/profile/bookings/${b.id}`}>
+      <ReviewForm key={b.id} bookingId={b.id} returnTo={from === "resenas" ? "/profile?tab=resenas" : `/profile/bookings/${b.id}?ok=resena`} />
     </Draft>
   );
 }

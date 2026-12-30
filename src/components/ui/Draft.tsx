@@ -4,13 +4,18 @@ import { notFound } from "next/navigation";
 import Navbar from "@/components/ui/Navbar";
 import { MOCK } from "@/lib/mock/flag";
 
-export default function Draft({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
+export default function Draft({ title, subtitle, back, children }: { title: string; subtitle?: string; back?: string; children: React.ReactNode }) {
   if (!MOCK) notFound();
   return (
     <div style={{ backgroundColor: "var(--fondo)", minHeight: "100vh" }}>
       <Navbar />
       <main className="max-w-3xl mx-auto px-4 py-10 space-y-4">
         <div>
+          {back && (
+            <Link href={back} aria-label="Volver" title="Volver" className="mb-3 flex w-10 h-10 items-center justify-center rounded-full bg-white border border-gray-200 shadow-sm transition-transform hover:-translate-x-1" style={{ color: "var(--verde-texto)" }}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </Link>
+          )}
           <h1 className="text-2xl font-bold text-gray-900">{title}</h1>
           {subtitle && <p className="text-sm text-gray-500 mt-1">{subtitle}</p>}
         </div>

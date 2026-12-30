@@ -8,6 +8,10 @@ import { createClient } from "@/lib/supabase/client";
 import { MOCK_EXPERIENCES, EXTRA_POINTS, hasDeparture } from "@/lib/mock-experiences";
 import { partialPlan, SERVICE_FEE as FEE } from "@/lib/payment-plan";
 import { ticketCode } from "@/lib/ticket";
+import { db } from "@/lib/mock/db";
+import { MOCK } from "@/lib/mock/flag";
+import { paidCookie, paymentState } from "@/lib/mock/payments";
+import { savePoint } from "@/lib/mock/point";
 import { cardBrand, cvcError, cvcLength, digits, expiryError, formatExpiry, formatNumber, numberError } from "@/lib/card";
 
 const money = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
@@ -29,31 +33,47 @@ export default function BookingConfirmPage() {
   const [touched, setTouched] = useState({ number: false, expiry: false, cvc: false });
   const [booking, setBooking] = useState({ exp: "mock-1", date: "", people: 2, fromLink: false });
 
+  // Pago de lo que falta de una reserva que ya existe (solo en la simulación)
+  const [due, setDue] = useState<{ id: string; total: number; amount: number; paidAfter: number; before: number; left: number; next?: string; lastDate?: string } | null>(null);
+
   // Lo elegido en el detalle llega por la URL; sin fecha, un ejemplo a 90 días
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
     const example = new Date(Date.parse(`${todayRD()}T12:00:00Z`) + 90 * 86400000).toISOString().slice(0, 10);
     const date = q.get("date") ?? "";
+    const b = MOCK ? db.bookings.find((x) => x.id === q.get("booking") && x.status === "pending" && x.traveler_id === "user-turista") : undefined;
+    // Un enlace cambiado a mano no debe terminar en una compra nueva
+    if (q.has("booking") && !b) return router.replace("/profile?tab=reservas");
+    if (b) {
+      const trip: string = db.departures.find((x) => x.id === b.departure_id)!.departure_date;
+      const cookie = document.cookie.match(new RegExp(`${paidCookie(b.id)}=(\\d+)`))?.[1];
+      const s = paymentState(b.total_amount, b.created_at, trip, cookie);
+      if (s.done) return router.replace(`/profile/bookings/${b.id}`);
+      const all = q.get("pay") === "all";
+      setDue({ id: b.id, total: b.total_amount, amount: all ? s.rest : s.plan[s.paid].amount, paidAfter: all ? s.plan.length : s.paid + 1, left: all ? 0 : Math.round((s.rest - s.plan[s.paid].amount) * 100) / 100, next: all ? undefined : s.plan[s.paid + 1]?.date, before: Math.round((b.total_amount - s.rest) * 100) / 100, lastDate: all ? undefined : s.plan[s.plan.length - 1].date });
+      setBooking({ exp: b.experience_id, date: trip, people: b.participants, fromLink: false });
+      return;
+    }
     setBooking({
       exp: q.get("exp") ?? "mock-1",
       date: /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date)) ? date : example,
       people: Math.max(1, Math.floor(Number(q.get("people"))) || 2),
       fromLink: q.has("date"),
     });
-  }, []);
+  }, [router]);
 
   const sample = MOCK_EXPERIENCES.find((e) => e.id === booking.exp) ?? MOCK_EXPERIENCES[0];
   const points = [EXTRA_POINTS[sample.title], [sample.departureTime, sample.departurePoint]].filter(Boolean) as string[][];
   const chosen = points.length === 1 ? points[0][1] : point;
-  const total = sample.price * booking.people + FEE;
-  const installments = booking.date ? partialPlan(total, todayRD(), booking.date) : null;
+  const total = due ? due.total : sample.price * booking.people + FEE;
+  const installments = !due && booking.date ? partialPlan(total, todayRD(), booking.date) : null;
   const payments = plan === "partial" && installments ? installments : null;
-  const today = payments ? payments[0].amount : total;
+  const today = due ? due.amount : payments ? payments[0].amount : total;
   const people = `${booking.people} ${booking.people === 1 ? "persona" : "personas"}`;
 
   const errors = {
     number: numberError(card.number),
-    expiry: expiryError(card.expiry, todayRD(), payments?.[payments.length - 1].date),
+    expiry: expiryError(card.expiry, todayRD(), due ? due.lastDate : payments?.[payments.length - 1].date),
     cvc: cvcError(card.cvc, card.number),
   };
   const brand = cardBrand(card.number);
@@ -75,7 +95,7 @@ export default function BookingConfirmPage() {
     touched[name] && errors[name] ? <p id={`${name}-error`} className="mt-1 text-xs" style={{ color: "#E8694A" }}>{errors[name]}</p> : null;
 
   // Un enlace viejo o alterado no debe terminar en un pago de otra cosa
-  const unavailable = !!booking.date && (
+  const unavailable = !due && !!booking.date && (
     !MOCK_EXPERIENCES.some((e) => e.id === booking.exp) ||
     booking.people > sample.spotsLeft ||
     (booking.fromLink && (booking.date < todayRD() || !hasDeparture(sample.days, new Date(`${booking.date}T12:00:00Z`))))
@@ -96,6 +116,13 @@ export default function BookingConfirmPage() {
     }
     setLoading(true);
     await new Promise(r => setTimeout(r, 2000));
+    if (due) {
+      document.cookie = `${paidCookie(due.id)}=${due.paidAfter}; path=/; max-age=2592000`;
+      // replace: «atrás» no debe volver a la pantalla de pago
+      router.replace(`/profile/bookings/${due.id}?ok=pago`);
+      router.refresh();
+      return;
+    }
     setStep(2);
     window.scrollTo(0, 0);
     setLoading(false);
@@ -145,7 +172,7 @@ export default function BookingConfirmPage() {
             </div>
             <label htmlFor="notas" className="block text-xs font-semibold text-gray-600 mb-1">Alergias o peticiones (opcional)</label>
             <textarea id="notas" rows={3} value={notes} onChange={(e) => { setNotes(e.target.value); setSaved(false); }} className="w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-[#3DAA7A] resize-none" />
-            <button type="button" disabled={!chosen} onClick={() => setSaved(true)} className="mt-3 w-full py-3 rounded-xl text-white font-semibold text-sm cursor-pointer disabled:opacity-50 disabled:cursor-default" style={{ backgroundColor: "#3DAA7A" }}>
+            <button type="button" disabled={!chosen} onClick={() => { if (MOCK) savePoint(sample.id, chosen, notes); setSaved(true); }} className="mt-3 w-full py-3 rounded-xl text-white font-semibold text-sm cursor-pointer disabled:opacity-50 disabled:cursor-default" style={{ backgroundColor: "#3DAA7A" }}>
               {saved ? "✓ Guardado" : "Guardar"}
             </button>
             {!chosen && <p className="mt-2 text-xs text-center" style={{ color: "#E8694A" }}>Elige un punto de salida para guardar.</p>}
@@ -181,10 +208,10 @@ export default function BookingConfirmPage() {
     <div style={{ backgroundColor: "var(--fondo)", minHeight: "100vh" }}>
       <Navbar />
       <div className="max-w-4xl mx-auto px-4 py-8">
-        <h1 className="text-2xl font-bold text-gray-900 mb-2">Confirmar reserva</h1>
+        <h1 className="text-2xl font-bold text-gray-900 mb-2">{due ? "Completa tu pago" : "Confirmar reserva"}</h1>
 
         {/* Steps */}
-        <div className="flex items-center gap-2 mb-8">
+        <div className={due ? "hidden" : "flex items-center gap-2 mb-8"}>
           {[["1", "Pago"], ["2", "Confirmación"]].map(([n, label], i) => (
             <div key={n} className="flex items-center gap-2">
               <div
@@ -205,6 +232,7 @@ export default function BookingConfirmPage() {
           <div className="flex-1">
             {step === 1 && (
               <div className="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm">
+                {!due && <>
                 <h2 className="font-semibold text-gray-900 mb-3">¿Cómo quieres pagar?</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
                   {([
@@ -250,6 +278,7 @@ export default function BookingConfirmPage() {
                     ))}
                   </ol>
                 )}
+                </>}
                 <h2 className="font-semibold text-gray-900 mb-3">Método de pago</h2>
                 <div className="border-2 rounded-xl p-4 mb-4 flex items-center gap-3" style={{ borderColor: "#3DAA7A", backgroundColor: "#3DAA7A14" }}>
                   <div className="w-5 h-5 rounded-full border-2 flex items-center justify-center" style={{ borderColor: "#3DAA7A" }}>
@@ -311,7 +340,7 @@ export default function BookingConfirmPage() {
                       </svg>
                       Procesando pago...
                     </>
-                  ) : `Confirmar y pagar ${money(today)} USD`}
+                  ) : `${due ? "Pagar" : "Confirmar y pagar"} ${money(today)} USD`}
                 </button>
               </div>
             )}
@@ -322,7 +351,7 @@ export default function BookingConfirmPage() {
             <div className="bg-white rounded-2xl border border-gray-100 p-5 shadow-sm sticky top-24">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="font-semibold text-gray-900">Resumen</h3>
-                <Link href={`/experiences/${sample.id}?date=${booking.date}&people=${booking.people}`} className="text-xs font-semibold underline" style={{ color: "var(--verde-texto)" }}>Cambiar</Link>
+                <Link replace={!!due} href={due ? `/profile/bookings/${due.id}` : `/experiences/${sample.id}?date=${booking.date}&people=${booking.people}`} className="text-xs font-semibold underline" style={{ color: "var(--verde-texto)" }}>{due ? "Volver" : "Cambiar"}</Link>
               </div>
               <div className="mb-4 pb-4 border-b border-gray-100">
                 {sample.imageUrl && (
@@ -340,11 +369,26 @@ export default function BookingConfirmPage() {
                 {points.map(([time, place]) => (
                   <p key={place} className="mt-1 text-xs text-gray-600">🚌 <span className="font-semibold" style={{ color: "var(--verde-texto)" }}>{time}</span> · {place}</p>
                 ))}
-                {points.length > 1 && <p className="mt-1 text-xs text-gray-400">Eliges el tuyo después de pagar.</p>}
+                {!due && points.length > 1 && <p className="mt-1 text-xs text-gray-400">Eliges el tuyo después de pagar.</p>}
               </div>
               <div className="space-y-2 text-sm text-gray-600">
-                <div className="flex justify-between"><span>${sample.price} × {people}</span><span>{money(sample.price * booking.people)}</span></div>
-                <div className="flex justify-between"><span>Tarifa de servicio</span><span>{money(FEE)}</span></div>
+                {due ? (
+                  <>
+                    <div className="flex justify-between"><span>Ya pagado</span><span>{money(due.before)}</span></div>
+                    <div className="flex justify-between font-semibold" style={{ color: "#E8694A" }}><span>Pagas hoy</span><span>{money(due.amount)}</span></div>
+                    {due.left > 0 && (
+                      <div className="rounded-xl p-3" style={{ backgroundColor: "#FACC1522" }}>
+                        <div className="flex justify-between font-semibold text-gray-900"><span>Tu próxima cuota</span><span>{money(due.left)}</span></div>
+                        {due.next && <p className="mt-1 text-xs text-gray-600">Próximo pago: el {format(due.next, { day: "numeric", month: "long" })}</p>}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="flex justify-between"><span>${sample.price} × {people}</span><span>{money(sample.price * booking.people)}</span></div>
+                    <div className="flex justify-between"><span>Tarifa de servicio</span><span>{money(FEE)}</span></div>
+                  </>
+                )}
                 <div className="flex justify-between font-bold text-gray-900 pt-2 border-t border-gray-100"><span>Total</span><span>{money(total)} USD</span></div>
               </div>
             </div>
