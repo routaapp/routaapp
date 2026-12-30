@@ -318,7 +318,7 @@ function SignupForm() {
           </p>
           <p className="text-center mt-3">
             <Link href={guia ? "/signup" : "/signup?guia=1"} onClick={() => { setGlobalError(null); setTouched({}); }} className="text-sm font-semibold hover:underline" style={{ color: "#3DAA7A" }}>
-              {guia ? "Soy turista" : "¿Eres guía?"}
+              {guia ? "Soy turista" : "¿Eres agencia?"}
             </Link>
           </p>
         </div>

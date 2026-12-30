@@ -186,3 +186,8 @@ body { overflow-x: clip; }
   .buscar-fila { flex: 1; min-height: 0; }
   .buscar-columna { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-top: 2rem; padding-bottom: 2rem; }
 }
+
+/* iPhone hace zoom al tocar un campo con letra menor de 16px */
+@media (max-width: 767px) {
+  input, select, textarea { font-size: 16px; }
+}

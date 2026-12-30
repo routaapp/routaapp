@@ -29,6 +29,7 @@ export default function BookingConfirmPage() {
   const [saved, setSaved] = useState(false);
   const [plan, setPlan] = useState<"full" | "partial">("full");
   const [accepted, setAccepted] = useState(false);
+  const [detail, setDetail] = useState(false); // en celular el resumen va corto
   const [card, setCard] = useState({ number: "", expiry: "", cvc: "" });
   const [touched, setTouched] = useState({ number: false, expiry: false, cvc: false });
   const [booking, setBooking] = useState({ exp: "mock-1", date: "", people: 2, fromLink: false });
@@ -153,7 +154,7 @@ export default function BookingConfirmPage() {
           <div className="w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6 text-4xl" style={{ backgroundColor: "#3DAA7A20" }}>
             🎉
           </div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-3">¡Reserva confirmada!</h1>
+          <h1 className="text-3xl font-bold text-gray-900 mb-3">{payments ? "¡Cupo apartado!" : "¡Reserva confirmada!"}</h1>
           <p className="text-gray-500 mb-2">Te avisaremos de cualquier novedad aquí en Routa.</p>
           <p className="text-sm font-medium text-gray-700 mb-2">
             {payments ? "🎟️ Tu ticket sale cuando completes el pago." : "🎟️ Tu ticket ya está disponible en Mis reservas."}
@@ -359,6 +360,9 @@ export default function BookingConfirmPage() {
                   <img src={sample.imageUrl} alt="" className="hidden lg:block w-full h-32 object-cover rounded-xl mb-3" />
                 )}
                 <p className="font-semibold text-gray-900 text-sm">{sample.title}</p>
+                <p className="mt-1 text-xs text-gray-600 lg:hidden">📅 {format(booking.date)} · 👥 {people}</p>
+                <button type="button" aria-expanded={detail} onClick={() => setDetail(!detail)} className="mt-2 text-xs font-semibold underline lg:hidden" style={{ color: "var(--verde-texto)" }}>{detail ? "Ocultar detalle" : "Ver detalle"}</button>
+                <div className={detail ? "" : "hidden lg:block"}>
                 <div className="mt-2 space-y-1.5 text-xs text-gray-600">
                   <p>📍 {sample.location}, {sample.country}</p>
                   <p>📅 {format(booking.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>
@@ -370,6 +374,7 @@ export default function BookingConfirmPage() {
                   <p key={place} className="mt-1 text-xs text-gray-600">🚌 <span className="font-semibold" style={{ color: "var(--verde-texto)" }}>{time}</span> · {place}</p>
                 ))}
                 {!due && points.length > 1 && <p className="mt-1 text-xs text-gray-400">Eliges el tuyo después de pagar.</p>}
+                </div>
               </div>
               <div className="space-y-2 text-sm text-gray-600">
                 {due ? (
@@ -384,10 +389,10 @@ export default function BookingConfirmPage() {
                     )}
                   </>
                 ) : (
-                  <>
+                  <div className={`space-y-2 ${detail ? "" : "hidden lg:block"}`}>
                     <div className="flex justify-between"><span>${sample.price} × {people}</span><span>{money(sample.price * booking.people)}</span></div>
                     <div className="flex justify-between"><span>Tarifa de servicio</span><span>{money(FEE)}</span></div>
-                  </>
+                  </div>
                 )}
                 <div className="flex justify-between font-bold text-gray-900 pt-2 border-t border-gray-100"><span>Total</span><span>{money(total)} USD</span></div>
               </div>

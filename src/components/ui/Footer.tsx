@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useRef } from "react";
+import { usePathname } from "next/navigation";
 import Logo from "./Logo";
 import { setLang, useLang, useT } from "@/lib/lang";
 
 const LINKS = [
   { href: "/experiences", es: "Experiencias", en: "Experiences" },
   { href: "/about", es: "Nosotros", en: "About us" },
-  { href: "/login?guia=1", es: "¿Eres guía?", en: "Are you a guide?" },
+  { href: "/provider/register", es: "¿Eres agencia?", en: "Are you an agency?" },
   { href: "/preguntas-frecuentes", es: "Preguntas frecuentes", en: "FAQ" },
   { href: "/contact", es: "Contacto", en: "Contact" },
   { href: "/terms", es: "Términos", en: "Terms" },
@@ -24,13 +25,19 @@ export default function Footer() {
   const t = useT();
   const lang = useLang();
   const dialog = useRef<HTMLDialogElement>(null);
+  // En la presentación para agencias el pie invita a volver como turista
+  const agencyPage = usePathname() === "/provider/register";
+  const links = !agencyPage ? LINKS : LINKS.filter((l) => l.href !== "/experiences").map((l) => (l.href === "/provider/register" ? { href: "/", es: "¿Eres turista?", en: "Are you a traveler?" } : l.href === "/contact" ? { ...l, href: "/contact?soy=proveedor" } : l));
 
   return (
     <footer className="border-t border-gray-100">
       <div className="max-w-6xl mx-auto px-6 py-10 flex flex-col items-center gap-5 text-sm">
         <Logo size="sm" />
+        <p className="max-w-md text-center text-gray-500">
+          {t("Experiencias turísticas en Latinoamérica con guías locales verificados. Reserva, paga y vive algo diferente.", "Tourism experiences across Latin America with verified local guides. Book, pay and live something different.")}
+        </p>
         <nav className="flex flex-wrap justify-center gap-x-7 gap-y-2 text-gray-500">
-          {LINKS.map((l) => (
+          {links.map((l) => (
             <Link key={l.href} href={l.href} className="transition-colors hover:text-green-700">
               {t(l.es, l.en)}
             </Link>

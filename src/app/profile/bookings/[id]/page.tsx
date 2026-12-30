@@ -8,6 +8,7 @@ import { departurePoints, notesCookie, pointCookie } from "@/lib/mock/point";
 import MeetingPoint from "./MeetingPoint";
 import PaymentsPanel from "./PaymentsPanel";
 import ReviewButton from "./ReviewButton";
+import MessageButton from "@/components/ui/MessageButton";
 import TicketQR from "@/components/ui/TicketQR";
 import { ticketCode } from "@/lib/ticket";
 
@@ -31,7 +32,8 @@ export default async function BookingDetail({ params, searchParams }: { params: 
   const b = payment?.done ? { ...found, status: "confirmed" } : found;
   const exp = db.experiences.find((x) => x.id === b.experience_id)!;
   const dep = db.departures.find((x) => x.id === b.departure_id)!;
-  const agency = db.providers.find((x) => x.id === exp.provider_id)?.business_name ?? "la agencia";
+  const provider = db.providers.find((x) => x.id === exp.provider_id);
+  const agency = provider?.business_name ?? "la agencia";
   const meeting = departurePoints(exp.id, jar.get(pointCookie(exp.id))?.value);
   const active = b.status === "confirmed" || b.status === "pending";
   const status = STATUS[b.status as keyof typeof STATUS];
@@ -95,7 +97,12 @@ export default async function BookingDetail({ params, searchParams }: { params: 
       {b.status === "pending" && payment && <PaymentsPanel total={b.total_amount} state={payment} />}
       <MeetingPoint expId={exp.id} agency={agency} points={meeting.points} place={meeting.place} notes={jar.get(notesCookie(exp.id))?.value ?? ""} editable={active} />
       <div className="flex gap-3 flex-wrap">
-        <Button>Contactar a la agencia</Button>
+        {provider?.whatsapp && (
+          <a href={`https://wa.me/${String(provider.whatsapp).replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer" className="rounded-xl px-5 py-2.5 text-sm font-semibold text-white" style={{ backgroundColor: "#25D366" }}>
+            💬 WhatsApp a la agencia
+          </a>
+        )}
+        <MessageButton />
         {(b.status === "confirmed" || b.status === "pending") && <Button secondary>Cancelar reserva</Button>}
         {b.status === "completed" && <ReviewButton bookingId={b.id} />}
       </div>

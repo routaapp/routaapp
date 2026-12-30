@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Navbar from "@/components/ui/Navbar";
 
@@ -8,6 +8,14 @@ export default function ContactPage() {
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [type, setType] = useState("turista");
+  const [agency, setAgency] = useState(false);
+
+  // Quien llega desde la página de agencias ya viene marcado como proveedor
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("soy") !== "proveedor") return;
+    setType("proveedor");
+    setAgency(true);
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -19,7 +27,7 @@ export default function ContactPage() {
 
   return (
     <div style={{ backgroundColor: "var(--fondo)", minHeight: "100vh" }}>
-      <Navbar />
+      <Navbar agency={agency} />
 
       <section className="max-w-4xl mx-auto px-4 py-14">
         <div className="text-center mb-10">

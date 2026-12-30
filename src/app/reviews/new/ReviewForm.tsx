@@ -44,9 +44,19 @@ export default function ReviewForm({ bookingId, returnTo }: { bookingId: string;
         </div>
       </Panel>
       <Panel title="Cuéntalo">
+        <div className="mb-3 flex flex-wrap gap-2">
+          {["Buen guía", "Puntual", "Volvería"].map((chip) => {
+            const on = comment.includes(`${chip}.`);
+            return (
+              <button key={chip} type="button" aria-pressed={on} onClick={() => setComment(on ? comment.split(`${chip}.`).join("").replace(/ {2,}/g, " ").trim() : `${comment.trim()} ${chip}.`.trim())} className="rounded-full border px-4 py-1.5 text-sm font-medium cursor-pointer" style={on ? { borderColor: "#3DAA7A", backgroundColor: "#3DAA7A", color: "white" } : { borderColor: "#3DAA7A66", color: "#2B5E41" }}>
+                {chip}
+              </button>
+            );
+          })}
+        </div>
         <textarea rows={4} value={comment} onChange={(e) => setComment(e.target.value)} aria-label="Tu reseña" placeholder="¿Qué fue lo mejor? ¿Qué mejorarías?" className="w-full border border-gray-200 rounded-xl p-3 text-sm focus:outline-none focus:ring-1 focus:ring-green-400" />
       </Panel>
-      <button disabled={!rating} className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50" style={{ backgroundColor: "#E8694A" }}>
+      <button disabled={!rating} className="w-full py-3.5 rounded-xl text-sm font-semibold text-white disabled:opacity-50" style={{ backgroundColor: "#E8694A" }}>
         {editing ? "Guardar cambios" : "Publicar reseña"}
       </button>
     </form>

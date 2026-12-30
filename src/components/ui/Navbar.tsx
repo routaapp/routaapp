@@ -17,7 +17,7 @@ function getInitials(name: string): string {
     .join("");
 }
 
-export default function Navbar() {
+export default function Navbar({ agency = false }: { agency?: boolean }) {
   const t = useT();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -64,22 +64,31 @@ export default function Navbar() {
   const role = user?.user_metadata?.role as string | undefined;
   const displayName: string = user?.user_metadata?.full_name ?? user?.email ?? "";
   const isProvider = role === "provider";
+  const agencyPage = agency || pathname === "/provider/register"; // cabecera para agencias
 
   return (
     <nav className="sticky top-0 z-50 bg-white border-b border-gray-100 shadow-sm">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between h-20">
         <Link href="/" className="flex-shrink-0"><Logo size="sm" /></Link>
 
-        <Suspense fallback={<div className="hidden lg:block" />}>
-          <NavCategories />
-        </Suspense>
+        {/* La página para guías no lleva las categorías de experiencias */}
+        {!agencyPage && (
+          <Suspense fallback={<div className="hidden lg:block" />}>
+            <NavCategories />
+          </Suspense>
+        )}
 
         {/* Acceso y menú */}
         <div className="flex items-center gap-2" ref={userMenuRef}>
-          {!user && (
+          {!user && agencyPage && (
+            <Link href="/" className="hidden sm:block text-sm font-semibold text-gray-900 px-3 py-2 rounded-full hover:bg-gray-100">
+              {t("¿Eres turista?", "Are you a traveler?")}
+            </Link>
+          )}
+          {!user && !agencyPage && (
             <>
-              <Link href="/login?guia=1" className="hidden sm:block text-sm font-semibold text-gray-900 px-3 py-2 rounded-full hover:bg-gray-100">
-                {t("¿Eres guía?", "Are you a guide?")}
+              <Link href="/provider/register" className="hidden sm:block text-sm font-semibold text-gray-900 px-3 py-2 rounded-full hover:bg-gray-100">
+                {t("¿Eres agencia?", "Are you an agency?")}
               </Link>
               <Link href="/login" aria-label={t("Iniciar sesión o registrarse", "Log in or sign up")} className="w-10 h-10 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-800">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="10" r="3" /><path d="M6.5 18.5c1.2-2.4 3.2-3.5 5.5-3.5s4.3 1.1 5.5 3.5" strokeLinecap="round" /></svg>
@@ -122,15 +131,17 @@ export default function Navbar() {
                     <hr className="my-2 mx-5 border-gray-200" />
                   </>
                 )}
-                <Link href="/experiences" className="block px-5 py-2.5 hover:bg-gray-50">{t("Experiencias", "Experiences")}</Link>
-                <Link href="/contact" className="block px-5 py-2.5 hover:bg-gray-50">{t("Centro de ayuda", "Help center")}</Link>
+                {!agencyPage && <Link href="/experiences" className="block px-5 py-2.5 hover:bg-gray-50">{t("Experiencias", "Experiences")}</Link>}
+                <Link href={agencyPage ? "/contact?soy=proveedor" : "/contact"} className="block px-5 py-2.5 hover:bg-gray-50">{t("Centro de ayuda", "Help center")}</Link>
                 <hr className="my-2 mx-5 border-gray-200" />
                 {user ? (
                   <button onClick={handleLogout} className="w-full text-left px-5 py-2.5 text-red-500 hover:bg-red-50">{t("Cerrar sesión", "Log out")}</button>
+                ) : agencyPage ? (
+                  <Link href="/" className="block px-5 py-2.5 hover:bg-gray-50">{t("¿Eres turista?", "Are you a traveler?")}</Link>
                 ) : (
                   <>
-                    <Link href="/login?guia=1" className="block px-5 py-2.5 hover:bg-gray-50">
-                      <p className="font-semibold">{t("¿Eres guía?", "Are you a guide?")}</p>
+                    <Link href="/provider/register" className="block px-5 py-2.5 hover:bg-gray-50">
+                      <p className="font-semibold">{t("¿Eres agencia?", "Are you an agency?")}</p>
                       <p className="text-gray-500">{t("Publica tus experiencias y genera ingresos.", "List your experiences and earn.")}</p>
                     </Link>
                     <hr className="my-2 mx-5 border-gray-200" />
