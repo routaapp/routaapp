@@ -169,8 +169,70 @@ export default async function ExperienceDetailPage({ params, searchParams }: Pro
           <span className="text-gray-600">{exp.title}</span>
         </div>
 
-        <div className="flex flex-col lg:flex-row gap-8">
-          <div className="flex-1 min-w-0">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr] gap-x-8">
+        {/* Nombre del tour y agencia */}
+        <div className="mb-5">
+          <h1 className="text-3xl font-bold text-gray-900 mb-3">{exp.title}</h1>
+          {/* Agencia */}
+          <div className="flex items-center gap-3 text-sm">
+            {/* Logo de la agencia; sin logo, sus iniciales */}
+            <Link href={`/agencies/${exp.providers?.id}`} aria-label={`Ver perfil de ${exp.providers?.business_name ?? "la agencia"}`} className="hover:opacity-80 w-10 h-10 rounded-full overflow-hidden flex items-center justify-center text-sm font-bold flex-shrink-0" style={{ backgroundColor: "#6FCFAB30", color: "var(--verde-texto)" }}>
+              {exp.providers?.logo_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={exp.providers.logo_url} alt="" className="w-full h-full object-cover" />
+              ) : (
+                String(exp.providers?.business_name ?? "P").split(" ").slice(0, 2).map((w: string) => w[0]).join("").toUpperCase()
+              )}
+            </Link>
+            <div className="text-left">
+              <p className="flex items-center gap-1.5 font-semibold text-gray-900">
+                <Link href={`/agencies/${exp.providers?.id}`} className="hover:underline">
+                  {exp.providers?.business_name ?? "Proveedor"}
+                </Link>
+                {exp.providers?.is_verified ? (
+                  <span tabIndex={0} aria-label="Verificado" className="relative group inline-flex items-center justify-center w-5 h-5 rounded-full text-xs text-white cursor-help" style={{ backgroundColor: "#3DAA7A" }}>
+                    &#10003;
+                    <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2 py-1 rounded-md text-xs font-semibold text-white whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus:opacity-100 transition-opacity z-10" style={{ backgroundColor: "#3DAA7A" }}>
+                      Verificado
+                    </span>
+                  </span>
+                ) : (
+                  <span aria-hidden="true" className="inline-flex items-center justify-center w-5 h-5 rounded-full text-xs text-white" style={{ backgroundColor: "#9CA3AF" }}>
+                    &#10003;
+                  </span>
+                )}
+              </p>
+              {exp.providers?.avg_rating && (
+                <p className="text-xs text-gray-400">
+                  <ReviewsLink>&#11088; <strong>{exp.providers.avg_rating}</strong> &middot; {exp.providers.total_reviews} reseñas</ReviewsLink>
+                </p>
+              )}
+            </div>
+            {exp.providers?.whatsapp && (
+              <a
+                href={`https://wa.me/${exp.providers.whatsapp.replace(/\D/g, "")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="WhatsApp"
+                title="WhatsApp"
+                className="ml-auto w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 hover:scale-110 transition-transform"
+                style={{ backgroundColor: "#25D366" }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/whatsapp.svg" alt="" className="w-5 h-5" />
+              </a>
+            )}
+          </div>
+        </div>
+
+          {/* WIDGET RESERVA */}
+          <div className="mb-8 lg:mb-0 lg:col-start-2 lg:row-start-1 lg:row-span-2">
+            <div className="sticky top-24 bg-white border border-gray-200 rounded-2xl p-6 shadow-sm">
+              <BookingDate experienceId={id} dates={bookingDates} wanted={wanted} spots={sample?.spotsLeft ?? exp.max_capacity} initialPeople={Math.floor(Number(people)) || 1} />
+            </div>
+          </div>
+
+          <div className="lg:col-start-1 min-w-0">
 
         {/* Galeria */}
         <div className="relative mb-8">
@@ -187,7 +249,6 @@ export default async function ExperienceDetailPage({ params, searchParams }: Pro
               </span>
             </div>
 
-            <h1 className="text-3xl font-bold text-gray-900 mb-2">{exp.title}</h1>
             <div className="flex items-center justify-between gap-3 flex-wrap text-sm mb-6">
               {sample ? (
                 <span className="font-semibold" style={{ color: sample.spotsLeft <= 3 ? "var(--aviso)" : "var(--verde-texto)" }}>
@@ -197,56 +258,6 @@ export default async function ExperienceDetailPage({ params, searchParams }: Pro
                 <span className="text-gray-400">&#128101; Max {exp.max_capacity} personas</span>
               )}
 
-              {/* Agencia */}
-              <div className="sm:ml-auto flex items-center gap-3">
-                {/* Logo de la agencia; sin logo, sus iniciales */}
-                <Link href={`/agencies/${exp.providers?.id}`} aria-label={`Ver perfil de ${exp.providers?.business_name ?? "la agencia"}`} className="hover:opacity-80 w-10 h-10 rounded-full overflow-hidden flex items-center justify-center text-sm font-bold flex-shrink-0" style={{ backgroundColor: "#6FCFAB30", color: "var(--verde-texto)" }}>
-                  {exp.providers?.logo_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={exp.providers.logo_url} alt="" className="w-full h-full object-cover" />
-                  ) : (
-                    String(exp.providers?.business_name ?? "P").split(" ").slice(0, 2).map((w: string) => w[0]).join("").toUpperCase()
-                  )}
-                </Link>
-                <div className="text-right">
-                  <p className="flex items-center justify-end gap-1.5 font-semibold text-gray-900">
-                    {exp.providers?.is_verified ? (
-                      <span tabIndex={0} aria-label="Verificado" className="relative group inline-flex items-center justify-center w-5 h-5 rounded-full text-xs text-white cursor-help" style={{ backgroundColor: "#3DAA7A" }}>
-                        &#10003;
-                        <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2 py-1 rounded-md text-xs font-semibold text-white whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus:opacity-100 transition-opacity z-10" style={{ backgroundColor: "#3DAA7A" }}>
-                          Verificado
-                        </span>
-                      </span>
-                    ) : (
-                      <span aria-hidden="true" className="inline-flex items-center justify-center w-5 h-5 rounded-full text-xs text-white" style={{ backgroundColor: "#9CA3AF" }}>
-                        &#10003;
-                      </span>
-                    )}
-                    <Link href={`/agencies/${exp.providers?.id}`} className="hover:underline">
-                      {exp.providers?.business_name ?? "Proveedor"}
-                    </Link>
-                  </p>
-                  {exp.providers?.avg_rating && (
-                    <p className="text-xs text-gray-400">
-                      <ReviewsLink>&#11088; <strong>{exp.providers.avg_rating}</strong> &middot; {exp.providers.total_reviews} reseñas</ReviewsLink>
-                    </p>
-                  )}
-                </div>
-                {exp.providers?.whatsapp && (
-                  <a
-                    href={`https://wa.me/${exp.providers.whatsapp.replace(/\D/g, "")}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="WhatsApp"
-                    title="WhatsApp"
-                    className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 hover:scale-110 transition-transform"
-                    style={{ backgroundColor: "#25D366" }}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/whatsapp.svg" alt="" className="w-5 h-5" />
-                  </a>
-                )}
-              </div>
             </div>
 
             {/* Descripcion */}
@@ -402,13 +413,6 @@ export default async function ExperienceDetailPage({ params, searchParams }: Pro
                 </div>
               )}
             </details>
-          </div>
-
-          {/* WIDGET RESERVA */}
-          <div className="lg:w-80 order-first lg:order-none">
-            <div className="sticky top-24 bg-white border border-gray-200 rounded-2xl p-6 shadow-sm">
-              <BookingDate experienceId={id} dates={bookingDates} wanted={wanted} spots={sample?.spotsLeft ?? exp.max_capacity} initialPeople={Math.floor(Number(people)) || 1} />
-            </div>
           </div>
 
         </div>

@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import ExperienceCard from "./ExperienceCard";
 import { useT } from "@/lib/lang";
-import { COUNTRIES, MOCK_EXPERIENCES, departureDay, hasDeparture } from "@/lib/mock-experiences";
+import { COUNTRIES, MOCK_EXPERIENCES } from "@/lib/mock-experiences";
 import { db } from "@/lib/mock/db";
 
 // Compara sin importar mayúsculas ni acentos
@@ -40,17 +41,15 @@ type Experience = (typeof MOCK_EXPERIENCES)[number];
 
 // `from`: fecha elegida o la de hoy, para saber de qué día es la salida
 function Card({ item, from }: { item: Experience; from: string }) {
-  const { country, tags: _tags, days, ...x } = item;
+  const { country, tags: _tags, days: _days, ...x } = item;
   const t = useT();
   const agencyId = db.experiences.find((e) => e.id === x.id)?.provider_id;
   const agency = db.providers.find((p) => p.id === agencyId);
-  const day = from ? departureDay(days, from, t("es-DO", "en-US")) : undefined;
   return (
     <ExperienceCard
       {...x}
       href={from ? `/experiences/${x.id}?date=${from}` : undefined}
       location={`${x.location}, ${t(country, COUNTRY_EN[country] ?? country)}`}
-      departureTime={day ? `${day} · ${x.departureTime}` : x.departureTime}
       providerName={agency?.business_name}
       rating={agency?.avg_rating}
       reviews={agency?.total_reviews}
@@ -132,6 +131,7 @@ function Row({ title, items, slide, from }: { title: string; items: Experience[]
 
 export default function HomeSearch() {
   const t = useT();
+  const router = useRouter();
   const countryName = (name: string) => t(name, COUNTRY_EN[name] ?? name);
   // Arranca en el país de lanzamiento para que las tarjetas salgan desde el primer pintado
   const [country, setCountry] = useState("República Dominicana");
@@ -184,17 +184,15 @@ export default function HomeSearch() {
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (open && countryText && options[0]) return pick(options[0].name);
+    if (open && countryText !== country && options[0]) return pick(options[0].name);
+    const q = new URLSearchParams();
+    if (country) q.set("country", country);
+    if (date) q.set("date", date);
+    if (people) q.set("people", people);
+    router.push(`/experiences?${q}`);
   }
 
   const inCountry = MOCK_EXPERIENCES.filter((x) => !country || x.country === country);
-  const results = inCountry.filter(
-    (x) =>
-      (!date || hasDeparture(x.days, new Date(`${date}T12:00:00Z`))) &&
-      (!people || x.spotsLeft >= Number(people)),
-  );
-  const filtering = Boolean(date || people);
-
   return (
     <>
       <div ref={sentinelRef} />
@@ -268,25 +266,17 @@ export default function HomeSearch() {
       </form>
       </div>
 
-      {(country || filtering) && (
+      {country && (
         <div className="max-w-6xl mx-auto mt-12 text-left">
-          {!filtering ? (
-            ROWS.slice(0, inCountry.length > 3 ? ROWS.length : 1).map((row, i) => (
-              <Row
-                key={`${country}-${i}`}
-                slide={changed}
-                from={today}
-                title={t(row.title(country), row.en(countryName(country)))}
-                items={inCountry.filter((x) => !row.categories || row.categories.includes(x.category))}
-              />
-            ))
-          ) : results.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-8">
-              {results.map((item) => <Card key={item.id} item={item} from={date || today} />)}
-            </div>
-          ) : (
-            <p className="text-center text-sm text-gray-500 mt-8">{t("No encontramos experiencias con esa búsqueda.", "No experiences match your search.")}</p>
-          )}
+          {ROWS.slice(0, inCountry.length > 3 ? ROWS.length : 1).map((row, i) => (
+            <Row
+              key={`${country}-${i}`}
+              slide={changed}
+              from={today}
+              title={t(row.title(country), row.en(countryName(country)))}
+              items={inCountry.filter((x) => !row.categories || row.categories.includes(x.category))}
+            />
+          ))}
         </div>
       )}
     </>

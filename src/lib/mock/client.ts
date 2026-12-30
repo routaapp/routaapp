@@ -5,11 +5,18 @@ import { MOCK_COOKIE } from "./flag";
 type Row = Record<string, any>;
 
 const USERS: Record<string, Row> = {
-  turista: { id: "user-turista", email: "turista@ejemplo.com", user_metadata: { full_name: "Ana Turista", role: "traveler", country: "República Dominicana" } },
+  turista: { id: "user-turista", email: "turista@ejemplo.com", user_metadata: { full_name: "Ana Turista", role: "traveler", country: "República Dominicana", avatar_url: "/avatar-ana.svg" } },
   agencia: { id: "user-agencia", email: "agencia@ejemplo.com", user_metadata: { full_name: "Samaná Tours", role: "provider" } },
 };
 
-export const mockUser = (who?: string) => USERS[who ?? ""] ?? null;
+const photoKey = (id: string) => `routa_foto_${id}`;
+
+export const mockUser = (who?: string) => {
+  const user = USERS[who ?? ""];
+  if (!user) return null;
+  const photo = typeof window === "undefined" ? null : localStorage.getItem(photoKey(user.id));
+  return { ...user, user_metadata: { ...user.user_metadata, ...(photo && { avatar_url: photo }) } };
+};
 
 const RELATIONS: [string, string, string][] = [
   ["provider_id", "providers", "providers"],
@@ -115,7 +122,15 @@ export function createMockClient(readRole: () => string | undefined) {
       signInWithOAuth: async () => { signIn(); window.location.assign("/"); return { data: {}, error: null }; },
       signUp: async ({ email }: { email: string }) => ({ data: { user: { email }, session: null }, error: null }),
       signOut: async () => { setRole("nadie"); return { error: null }; },
-      updateUser: async () => ({ data: { user: current() }, error: null }),
+      updateUser: async ({ data }: { data?: Row } = {}) => {
+        const user = USERS[readRole() ?? ""];
+        if (user && data) {
+          Object.assign(user.user_metadata, data);
+          if (data.avatar_url) localStorage.setItem(photoKey(user.id), data.avatar_url);
+          window.dispatchEvent(new Event("routa:user"));
+        }
+        return { data: { user: current() }, error: null };
+      },
       resetPasswordForEmail: async () => ({ data: {}, error: null }),
       onAuthStateChange: (cb: (event: string, session: any) => void) => {
         setTimeout(() => { const user = current(); cb("INITIAL_SESSION", user ? { user } : null); }, 0);

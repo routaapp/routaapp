@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useT } from "@/lib/lang";
+import HeartButton from "./HeartButton";
 
 interface ExperienceCardProps {
   id: string;
@@ -73,7 +74,7 @@ function CardImage({ src, fallback }: { src: string; fallback: string }) {
 
 export default function ExperienceCard({
   id, title, location, price, rating, reviews,
-  category, emoji, imageUrl, duration, departureTime, departurePoint, spotsLeft, capacity, badge, providerName, href,
+  category, emoji, imageUrl, departurePoint, spotsLeft, capacity, badge, providerName, href,
 }: ExperienceCardProps) {
   const color = categoryColors[category] ?? "#6B7280";
   const resolvedEmoji = emoji ?? categoryEmojis[category] ?? "&#10024;";
@@ -108,22 +109,7 @@ export default function ExperienceCard({
             </span>
           )}
 
-          <button
-            onClick={handleWishlist}
-            className="absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center shadow-sm transition-all hover:scale-110"
-            style={{
-              backgroundColor: saved ? "#C6EBDA" : "var(--superficie)",
-              border: saved ? "none" : "1px solid var(--borde)",
-            }}
-            aria-label={saved ? t("Quitar de guardados", "Remove from saved") : t("Guardar tour", "Save tour")}
-          >
-            {saved && <span className="fueguito" aria-hidden="true" />}
-            {saved ? (
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="#0F9D4A" aria-hidden="true"><path d="M12 21C5.5 16.2 2 12.6 2 8.6 2 5.7 4.3 3.5 7.1 3.5c2 0 3.8 1.100 4.900 2.800 1.100-1.700 2.900-2.800 4.900-2.800C19.700 3.500 22 5.700 22 8.600c0 4-3.500 7.600-10 12.400Z" /></svg>
-            ) : (
-              <span className="text-sm leading-none">🤍</span>
-            )}
-          </button>
+          <HeartButton saved={saved} onClick={handleWishlist} />
         </div>
 
         {/* Info */}
@@ -134,14 +120,8 @@ export default function ExperienceCard({
           <p className="font-semibold text-gray-900 leading-snug">{title}</p>
           <p className="text-sm text-gray-400 mt-1">&#128205; {location}</p>
 
-          {(duration != null || departureTime || departurePoint) && (
-            <div className="mt-2 space-y-1 text-xs text-gray-500">
-              {duration != null && (
-                <p>&#8987; {duration >= 24 ? `${Math.round(duration / 24)} ${duration < 48 ? t("día", "day") : t("días", "days")}` : duration >= 8 ? t("Día completo", "Full day") : `${duration} ${t("horas", "hours")}`}</p>
-              )}
-              {departureTime && <p>&#128340; {t("Fecha", "Date")}: {departureTime}</p>}
-              {departurePoint && <p>&#128652; {t("Salida", "Departure")}: {departurePoint}</p>}
-            </div>
+          {departurePoint && (
+            <p className="mt-2 text-xs text-gray-500">&#128652; {t("Salida", "Departure")}: {departurePoint}</p>
           )}
 
           {spotsLeft != null && capacity != null && (

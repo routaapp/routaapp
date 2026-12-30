@@ -35,7 +35,7 @@ function withDeparture(exp: MockExp, from: string): WithDeparture {
   if (!sample || !date) return exp;
   return {
     ...exp,
-    departureTime: `${date} · ${sample.departureTime}`,
+    departureTime: sample.departureTime,
     departurePoint: sample.departurePoint,
     spotsLeft: sample.spotsLeft,
     capacity: sample.capacity,

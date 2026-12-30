@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import Logo from "./Logo";
+import NavCategories from "./NavCategories";
 import { useT } from "@/lib/lang";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { User } from "@supabase/supabase-js";
@@ -16,18 +17,8 @@ function getInitials(name: string): string {
     .join("");
 }
 
-const CATEGORIES = [
-  { emoji: "🎒", label: "Experiencias", en: "Experiences", color: "#E8694A" },
-  { emoji: "🌿", label: "Naturaleza", en: "Nature", color: "#10B981" },
-  { emoji: "🌊", label: "Agua", en: "Water", color: "#06B6D4" },
-  { emoji: "🍽️", label: "Gastronomía", en: "Food", color: "#F59E0B" },
-  { emoji: "🏛️", label: "Cultural", en: "Culture", color: "#3DAA7A" },
-  { emoji: "🌆", label: "Noche", en: "Nightlife", color: "#8B5CF6" },
-];
-
 export default function Navbar() {
   const t = useT();
-  const [category, setCategory] = useState("");
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const pathname = usePathname();
@@ -45,7 +36,10 @@ export default function Navbar() {
   // Re-verificar sesion en cada navegacion (cubre back/forward del browser)
   useEffect(() => {
     const supabase = createClient();
-    supabase.auth.getUser().then(({ data }) => setUser(data.user));
+    const refresh = () => supabase.auth.getUser().then(({ data }) => setUser(data.user));
+    refresh();
+    window.addEventListener("routa:user", refresh); // cambios del usuario simulado
+    return () => window.removeEventListener("routa:user", refresh);
   }, [pathname]);
 
   useEffect(() => {
@@ -76,30 +70,9 @@ export default function Navbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between h-20">
         <Link href="/" className="flex-shrink-0"><Logo size="sm" /></Link>
 
-        {/* Categorías: de prueba, para ver cómo se ven; todavía no filtran */}
-        <div className="nav-links hidden lg:flex items-center gap-2">
-          {CATEGORIES.map(({ emoji, label, en, color }) => {
-            const active = category === label;
-            return (
-              <button
-                key={label}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setCategory(active ? "" : label)}
-                className="group h-20 px-2.5 flex flex-col items-center justify-center gap-1 border-b-[3px] text-[13px] font-bold text-gray-700"
-                style={{ borderColor: active ? color : "transparent" }}
-              >
-                <span
-                  className="w-11 h-11 rounded-2xl flex items-center justify-center text-2xl transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:scale-110 group-hover:-rotate-6"
-                  style={{ backgroundColor: `${color}${active ? "45" : "22"}` }}
-                >
-                  {emoji}
-                </span>
-                {t(label, en)}
-              </button>
-            );
-          })}
-        </div>
+        <Suspense fallback={<div className="hidden lg:block" />}>
+          <NavCategories />
+        </Suspense>
 
         {/* Acceso y menú */}
         <div className="flex items-center gap-2" ref={userMenuRef}>
@@ -124,7 +97,10 @@ export default function Navbar() {
               <svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M2 4h14M2 9h14M2 14h14" /></svg>
               {user && (
                 <span className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white" style={{ backgroundColor: isProvider ? "#2B5E41" : "#E8694A" }}>
-                  {getInitials(displayName)}
+                  {user.user_metadata?.avatar_url
+                    // eslint-disable-next-line @next/next/no-img-element
+                    ? <img src={user.user_metadata.avatar_url} alt="" className="w-full h-full rounded-full object-cover" />
+                    : getInitials(displayName)}
                 </span>
               )}
             </button>
@@ -139,7 +115,7 @@ export default function Navbar() {
                     </div>
                     {(isProvider
                       ? [["/dashboard", t("Dashboard", "Dashboard")], ["/dashboard/experiences", t("Mis experiencias", "My experiences")], ["/dashboard/bookings", t("Reservas", "Bookings")]]
-                      : [["/profile", t("Mi perfil", "My profile")], ["/profile/bookings", t("Mis reservas", "My bookings")], ["/profile/wishlist", t("Tours guardados", "Saved tours")]]
+                      : [["/profile", t("Mi perfil", "My profile")], ["/profile?tab=reservas", t("Mis reservas", "My bookings")], ["/profile?tab=guardados", t("Tours guardados", "Saved tours")]]
                     ).map(([href, label]) => (
                       <Link key={href} href={href} className="block px-5 py-2.5 hover:bg-gray-50">{label}</Link>
                     ))}
