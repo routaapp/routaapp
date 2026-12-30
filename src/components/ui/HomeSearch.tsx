@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import ExperienceCard from "./ExperienceCard";
 import { useT } from "@/lib/lang";
-import { COUNTRIES, MOCK_EXPERIENCES } from "@/lib/mock-experiences";
+import { COUNTRIES, MOCK_EXPERIENCES, departureDay } from "@/lib/mock-experiences";
+import { db } from "@/lib/mock/db";
 
 // Compara sin importar mayúsculas ni acentos
 const clean = (t: string) => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
@@ -37,13 +38,26 @@ function detectCountry() {
 
 type Experience = (typeof MOCK_EXPERIENCES)[number];
 
-function Card({ item }: { item: Experience }) {
-  const { country, tags: _tags, days: _days, ...x } = item;
+// `from`: fecha elegida o la de hoy, para saber de qué día es la salida
+function Card({ item, from }: { item: Experience; from: string }) {
+  const { country, tags: _tags, days, ...x } = item;
   const t = useT();
-  return <ExperienceCard {...x} location={`${x.location}, ${t(country, COUNTRY_EN[country] ?? country)}`} />;
+  const agencyId = db.experiences.find((e) => e.id === x.id)?.provider_id;
+  const agency = db.providers.find((p) => p.id === agencyId);
+  const day = from ? departureDay(days, from, t("es-DO", "en-US")) : undefined;
+  return (
+    <ExperienceCard
+      {...x}
+      location={`${x.location}, ${t(country, COUNTRY_EN[country] ?? country)}`}
+      departureTime={day ? `${day} · ${x.departureTime}` : x.departureTime}
+      providerName={agency?.business_name}
+      rating={agency?.avg_rating}
+      reviews={agency?.total_reviews}
+    />
+  );
 }
 
-function Row({ title, items, slide }: { title: string; items: Experience[]; slide: boolean }) {
+function Row({ title, items, slide, from }: { title: string; items: Experience[]; slide: boolean; from: string }) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const move = (dir: number) => ref.current?.scrollBy({ left: dir * (ref.current.clientWidth + 16), behavior: "smooth" });
@@ -84,7 +98,7 @@ function Row({ title, items, slide }: { title: string; items: Experience[]; slid
   if (items.length === 0) return null;
 
   return (
-    <section className="mt-10 overflow-x-clip">
+    <section className="mt-10 -mx-3 px-3 overflow-x-clip">
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-xl font-bold text-gray-900">{title}</h2>
         {!few && (
@@ -100,14 +114,14 @@ function Row({ title, items, slide }: { title: string; items: Experience[]; slid
         onDragStart={(e) => e.preventDefault()}
         // Soltar después de arrastrar no debe abrir la tarjeta
         onClickCapture={(e) => { if (dragged.current) { e.preventDefault(); e.stopPropagation(); } }}
-        className={few ? "flex flex-col sm:flex-row justify-center gap-8 pb-3" : "flex gap-4 overflow-x-auto snap-x snap-mandatory pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"}>
+        className={few ? "flex flex-col sm:flex-row justify-center gap-8 pb-3" : "flex gap-4 overflow-x-auto snap-x snap-mandatory -mx-3 -mt-3 px-3 pt-3 pb-8 scroll-px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"}>
         {items.map((item, i) => (
           <div
             key={item.id}
             className={`${slide ? "card-in" : "card-fade"} ${few ? "w-full sm:flex-1 sm:max-w-sm" : "flex-shrink-0 snap-start w-full sm:w-[calc((100%-1rem)/2)] md:w-[calc((100%-2rem)/3)] lg:w-[calc((100%-3rem)/4)]"}`}
             style={{ animationDelay: `${Math.min(i, 5) * (slide ? 130 : 60)}ms` }}
           >
-            <Card item={item} />
+            <Card item={item} from={from} />
           </div>
         ))}
       </div>
@@ -260,13 +274,14 @@ export default function HomeSearch() {
               <Row
                 key={`${country}-${i}`}
                 slide={changed}
+                from={today}
                 title={t(row.title(country), row.en(countryName(country)))}
                 items={inCountry.filter((x) => !row.categories || row.categories.includes(x.category))}
               />
             ))
           ) : results.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-8">
-              {results.map((item) => <Card key={item.id} item={item} />)}
+              {results.map((item) => <Card key={item.id} item={item} from={date || today} />)}
             </div>
           ) : (
             <p className="text-center text-sm text-gray-500 mt-8">{t("No encontramos experiencias con esa búsqueda.", "No experiences match your search.")}</p>

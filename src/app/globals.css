@@ -170,3 +170,19 @@ body { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) {
   .card-in, .card-fade { animation: none; }
 }
+
+/* Fueguito al guardar: un solo elemento, puro CSS */
+.fueguito { position: absolute; left: calc(50% - 2px); top: calc(50% - 2px); width: 4px; height: 4px; border-radius: 9999px; pointer-events: none; opacity: 0; animation: fueguito 0.6s ease-out; }
+@keyframes fueguito {
+  0% { opacity: 1; box-shadow: 0 0 #0F9D4A, 0 0 #E8694A, 0 0 #0F9D4A, 0 0 #F59E0B, 0 0 #0F9D4A, 0 0 #E8694A, 0 0 #0F9D4A, 0 0 #F59E0B; }
+  70% { opacity: 1; }
+  100% { opacity: 0; box-shadow: 0 -24px #0F9D4A, 17px -17px #E8694A, 24px 0 #0F9D4A, 17px 17px #F59E0B, 0 24px #0F9D4A, -17px 17px #E8694A, -24px 0 #0F9D4A, -17px -17px #F59E0B; }
+}
+@media (prefers-reduced-motion: reduce) { .fueguito { animation: none; } }
+
+/* Búsqueda en computadora: filtros y experiencias se desplazan por separado */
+@media (min-width: 1024px) {
+  .buscar-pagina { display: flex; flex-direction: column; height: calc(100dvh - 81px); padding-top: 0; padding-bottom: 0; }
+  .buscar-fila { flex: 1; min-height: 0; }
+  .buscar-columna { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-top: 2rem; padding-bottom: 2rem; }
+}

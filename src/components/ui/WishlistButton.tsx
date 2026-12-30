@@ -14,6 +14,8 @@ export default function WishlistButton({ experienceId, variant = "icon" }: Wishl
   const [saved, setSaved] = useState(false);
   const [wishlistId, setWishlistId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  // Solo al guardar con un clic, no al cargar la página
+  const [burst, setBurst] = useState(false);
   const router = useRouter();
 
   // Cargar estado inicial desde Supabase
@@ -54,6 +56,7 @@ export default function WishlistButton({ experienceId, variant = "icon" }: Wishl
     if (saved && wishlistId) {
       // Quitar de wishlist
       setSaved(false);
+      setBurst(false);
       setWishlistId(null);
       await (supabase as any).from("user_wishlists").delete().eq("id", wishlistId);
     } else {
@@ -64,6 +67,7 @@ export default function WishlistButton({ experienceId, variant = "icon" }: Wishl
         .select("id")
         .single();
       setSaved(true);
+      setBurst(true);
       if (data) setWishlistId(data.id);
     }
   };
@@ -74,10 +78,10 @@ export default function WishlistButton({ experienceId, variant = "icon" }: Wishl
         onClick={toggle}
         disabled={loading}
         className="flex items-center gap-2 text-sm font-medium transition-colors disabled:opacity-50"
-        style={{ color: saved ? "#E8694A" : "var(--texto-3)" }}
+        style={{ color: saved ? "var(--verde-texto)" : "var(--texto-3)" }}
         aria-label={saved ? "Quitar de guardados" : "Guardar tour"}
       >
-        <span className="text-base">{saved ? "❤️" : "🤍"}</span>
+        <span className="text-base">{saved ? "💚" : "🤍"}</span>
         {saved ? "Guardado en tu lista" : "Guardar para después"}
       </button>
     );
@@ -87,15 +91,20 @@ export default function WishlistButton({ experienceId, variant = "icon" }: Wishl
     <button
       onClick={toggle}
       disabled={loading}
-      className="w-10 h-10 rounded-full flex items-center justify-center shadow-md transition-all hover:scale-110 disabled:opacity-50"
+      className="relative w-10 h-10 rounded-full flex items-center justify-center shadow-md transition-all hover:scale-110 disabled:opacity-50"
       style={{
-        backgroundColor: saved ? "#E8694A" : "var(--superficie)",
+        backgroundColor: saved ? "#C6EBDA" : "var(--superficie)",
         border: saved ? "none" : "1px solid var(--borde)",
       }}
       aria-label={saved ? "Quitar de guardados" : "Guardar tour"}
       title={saved ? "Quitar de guardados" : "Guardar para después"}
     >
-      <span className="text-lg leading-none">{saved ? "❤️" : "🤍"}</span>
+      {burst && <span className="fueguito" aria-hidden="true" />}
+      {saved ? (
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="#0F9D4A" aria-hidden="true"><path d="M12 21C5.5 16.2 2 12.6 2 8.6 2 5.7 4.3 3.5 7.1 3.5c2 0 3.8 1.100 4.900 2.800 1.100-1.700 2.900-2.800 4.900-2.800C19.700 3.500 22 5.700 22 8.600c0 4-3.500 7.600-10 12.400Z" /></svg>
+            ) : (
+              <span className="text-lg leading-none">🤍</span>
+            )}
     </button>
   );
 }

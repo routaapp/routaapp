@@ -2,8 +2,10 @@ import { Suspense } from "react";
 import Link from "next/link";
 import Navbar from "@/components/ui/Navbar";
 import ExperienceCard from "@/components/ui/ExperienceCard";
-import FiltersClient from "./FiltersClient";
+import FiltersClient, { MobileSearchBar } from "./FiltersClient";
 import { getExperiences } from "@/lib/api/experiences";
+import { MOCK } from "@/lib/mock/flag";
+import { MOCK_EXPERIENCES as SAMPLE, departureDay } from "@/lib/mock-experiences";
 import type { ExperienceCategory } from "@/types/database";
 
 // ─── Mock data (fallback si la DB esta vacia) ────────────────────────────────
@@ -24,6 +26,22 @@ const MOCK_EXPERIENCES = [
 
 type MockExp = typeof MOCK_EXPERIENCES[number];
 
+// ─── Salidas de ejemplo (mismos datos que el inicio) ─────────────────────────
+type WithDeparture = MockExp & { departureTime?: string; departurePoint?: string; spotsLeft?: number; capacity?: number };
+
+function withDeparture(exp: MockExp, from: string): WithDeparture {
+  const sample = SAMPLE.find((s) => s.id === String(exp.id));
+  const date = sample && departureDay(sample.days, from);
+  if (!sample || !date) return exp;
+  return {
+    ...exp,
+    departureTime: `${date} · ${sample.departureTime}`,
+    departurePoint: sample.departurePoint,
+    spotsLeft: sample.spotsLeft,
+    capacity: sample.capacity,
+  };
+}
+
 // ─── Sort select (client component wrapper) ──────────────────────────────────
 function SortSelect({ current }: { current: string }) {
   return (
@@ -33,11 +51,10 @@ function SortSelect({ current }: { current: string }) {
       form="search-form"
       className="bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-600 focus:outline-none shadow-sm"
     >
-      <option value="popular">Mas populares</option>
+      <option value="popular">Más populares</option>
       <option value="price_asc">Precio: menor a mayor</option>
       <option value="price_desc">Precio: mayor a menor</option>
-      <option value="rating">Mejor rating</option>
-      <option value="newest">Mas recientes</option>
+      <option value="newest">Más recientes</option>
     </select>
   );
 }
@@ -52,6 +69,10 @@ interface SearchParams {
   rating?: string;
   sort?: string;
   page?: string;
+  date?: string;
+  people?: string;
+  country?: string;
+  city?: string;
 }
 
 export default async function ExperiencesPage({
@@ -71,6 +92,11 @@ export default async function ExperiencesPage({
     ? (Array.isArray(params.duration) ? params.duration : [params.duration])
     : [];
   const minRating = params.rating ? parseFloat(params.rating) : undefined;
+  const today     = new Date().toLocaleDateString("en-CA", { timeZone: "America/Santo_Domingo" });
+  const date      = params.date && params.date > today ? params.date : today;
+  const people    = Number(params.people) || 0;
+  const country   = params.country ?? "";
+  const city      = country ? params.city ?? "" : "";
 
   let experiences: MockExp[] = [];
   let totalCount = 0;
@@ -87,9 +113,11 @@ export default async function ExperiencesPage({
       maxPrice,
       durations,
       minRating,
+      // Con datos de ejemplo se trae todo: fecha y personas se filtran aquí
+      ...(MOCK && { page: 1, pageSize: 100 }),
     });
 
-    if (result.data.length > 0) {
+    if (MOCK || result.data.length > 0) {
       experiences = result.data.map((e) => ({
         id:             e.id,
         title:          e.title,
@@ -109,6 +137,16 @@ export default async function ExperiencesPage({
       })) as unknown as MockExp[];
       totalCount = result.count;
       totalPages = result.totalPages;
+      if (MOCK) {
+        const matches = experiences
+          .map((e) => withDeparture(e, date))
+          .filter((e) => !people || (e.spotsLeft ?? 0) >= people)
+          // La ubicación viene como "Ciudad, País"
+          .filter((e) => !country || (city ? e.location === `${city}, ${country}` : e.location.endsWith(`, ${country}`)));
+        totalCount = matches.length;
+        totalPages = Math.ceil(totalCount / 12);
+        experiences = matches.slice((page - 1) * 12, page * 12);
+      }
     } else {
       usingMock  = true;
       experiences = applyMockFilters(MOCK_EXPERIENCES, { category, minPrice, maxPrice, durations, minRating, search });
@@ -126,39 +164,47 @@ export default async function ExperiencesPage({
     <div style={{ backgroundColor: "var(--fondo)", minHeight: "100vh" }}>
       <Navbar />
 
-      <div className="max-w-7xl mx-auto px-4 py-8">
+      <div className="max-w-7xl mx-auto px-4 py-8 buscar-pagina">
         {usingMock && (
           <div className="mb-4 px-4 py-2 rounded-xl text-sm text-amber-700 bg-amber-50 border border-amber-200">
             Mostrando datos de demo. La base de datos aun no tiene experiencias cargadas.
           </div>
         )}
 
-        <div className="flex flex-col md:flex-row gap-6">
+        <div className="flex flex-col lg:flex-row lg:gap-4 buscar-fila">
 
           {/* Filtros sidebar */}
-          <aside className="md:w-60 flex-shrink-0">
-            <Suspense fallback={<div className="h-96 bg-white rounded-2xl animate-pulse" />}>
+          <aside className="lg:w-64 flex-shrink-0 buscar-columna lg:pr-2">
+            <Suspense fallback={<div className="hidden lg:block h-96 bg-white rounded-2xl animate-pulse" />}>
               <FiltersClient />
             </Suspense>
           </aside>
 
-          {/* Resultados */}
-          <div className="flex-1">
+          {/* Resultados. Con key, al cambiar de página vuelve arriba */}
+          <div key={page} className="flex-1 min-w-0 buscar-columna lg:px-2">
+
+            <Suspense fallback={<div className="lg:hidden h-14 mb-4" />}>
+              <MobileSearchBar />
+            </Suspense>
 
             {/* Barra de busqueda */}
-            <form id="search-form" method="GET" action="/experiences" className="flex gap-2 mb-5">
+            <form id="search-form" method="GET" action="/experiences" className="hidden lg:flex gap-2 mb-5">
               {category !== "todos" && <input type="hidden" name="category" value={category} />}
               {minPrice != null && <input type="hidden" name="minPrice" value={minPrice} />}
               {maxPrice != null && <input type="hidden" name="maxPrice" value={maxPrice} />}
               {durations.map((d) => <input key={d} type="hidden" name="duration" value={d} />)}
               {minRating != null && <input type="hidden" name="rating" value={minRating} />}
+              {params.date && <input type="hidden" name="date" value={date} />}
+              {people > 0 && <input type="hidden" name="people" value={people} />}
+              {country && <input type="hidden" name="country" value={country} />}
+              {city && <input type="hidden" name="city" value={city} />}
 
               <input
                 type="text"
                 name="search"
                 defaultValue={search}
-                placeholder="Que quieres hacer?"
-                className="flex-1 bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none shadow-sm"
+                placeholder="Ej.: Excursión a Los Haitises"
+                className="flex-1 min-w-0 bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-[#3DAA7A] shadow-sm"
               />
               <button
                 type="submit"
@@ -172,7 +218,7 @@ export default async function ExperiencesPage({
 
             <p className="text-sm text-gray-400 mb-5">
               {totalCount} experiencia{totalCount !== 1 ? "s" : ""} encontrada{totalCount !== 1 ? "s" : ""}
-              {category !== "todos" ? ` en "${category}"` : ""}
+              {category !== "todos" ? ` en "${category === "playa" ? "agua" : category === "gastronomia" ? "gastronomía" : category}"` : ""}
             </p>
 
             {experiences.length === 0 ? (
@@ -199,6 +245,10 @@ export default async function ExperiencesPage({
                     imageUrl={(exp as { images?: string[] }).images?.[0] ?? null}
                     duration={exp.duration_hours}
                     badge={exp.badge}
+                    departureTime={(exp as WithDeparture).departureTime}
+                    departurePoint={(exp as WithDeparture).departurePoint}
+                    spotsLeft={(exp as WithDeparture).spotsLeft}
+                    capacity={(exp as WithDeparture).capacity}
                     providerName={exp.providers?.business_name}
                   />
                 ))}
@@ -217,6 +267,10 @@ export default async function ExperiencesPage({
                   if (maxPrice != null)    q.set("maxPrice", String(maxPrice));
                   durations.forEach((d)  => q.append("duration", d));
                   if (minRating != null)   q.set("rating", String(minRating));
+                  if (params.date)          q.set("date", date);
+                  if (people > 0)           q.set("people", String(people));
+                  if (country)              q.set("country", country);
+                  if (city)                 q.set("city", city);
                   q.set("page", String(p));
                   return (
                     <Link

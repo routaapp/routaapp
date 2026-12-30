@@ -15,7 +15,7 @@ const ROWS: Row[] = [
   ["República Dominicana", "Excursión a Los Haitises", "Samaná", 65, "naturaleza", "🌿", 8, "rio manglar cueva bahia"],
   ["República Dominicana", "Tour gastronómico Zona Colonial", "Santo Domingo", 45, "gastronomia", "🍽️", 3, "zona colonial comida historia"],
   ["República Dominicana", "Snorkel en Isla Catalina", "La Romana", 55, "playa", "🤿", 6, "playa isla mar"],
-  ["República Dominicana", "Surf en Cabarete", "Cabarete", 80, "aventura", "🏄", 4, "playa olas"],
+  ["República Dominicana", "Surf en Cabarete", "Cabarete", 80, "playa", "🏄", 4, "playa olas"],
   ["República Dominicana", "Senderismo Pico Duarte", "Jarabacoa", 120, "aventura", "🏔️", 48, "montaña rio"],
   ["República Dominicana", "Cataratas El Limón a caballo", "Las Terrenas", 50, "naturaleza", "🐴", 4, "rio cascada"],
   ["República Dominicana", "Noche de bachata en vivo", "Santiago", 35, "noche", "💃", 3, "musica baile"],
@@ -33,7 +33,7 @@ const ROWS: Row[] = [
   ["Argentina", "Bodegas y Malbec", "Mendoza", 65, "gastronomia", "🍷", 6, "vino"],
   ["Argentina", "San Telmo a pie", "Buenos Aires", 25, "cultural", "💃", 3, "centro historico tango"],
   ["Costa Rica", "Volcán Arenal y aguas termales", "Arenal", 85, "naturaleza", "🌋", 8, "volcan rio termas"],
-  ["Costa Rica", "Rafting en el Pacuare", "Turrialba", 95, "aventura", "🚣", 7, "rio selva"],
+  ["Costa Rica", "Rafting en el Pacuare", "Turrialba", 95, "playa", "🚣", 7, "rio selva"],
   ["Costa Rica", "Playas de Manuel Antonio", "Manuel Antonio", 55, "playa", "🏖️", 5, "playa selva"],
 ];
 
@@ -107,3 +107,14 @@ export const MOCK_EXPERIENCES = ROWS.map(([country, title, location, price, cate
   capacity: SPOTS[i][1],
   days: i % 2 ? [0, 5, 6] : [0, 1, 2, 3, 4, 5, 6],
 }));
+
+// Día de la primera salida desde `from` (AAAA-MM-DD), ej. "mar, 29 dic"
+export function departureDay(days: number[], from: string, locale = "es-DO") {
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(`${from}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + i);
+    if (days.includes(d.getUTCDay())) {
+      return d.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+    }
+  }
+}
