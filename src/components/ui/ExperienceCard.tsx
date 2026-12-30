@@ -139,8 +139,8 @@ export default function ExperienceCard({
               {duration != null && (
                 <p>&#8987; {duration >= 24 ? `${Math.round(duration / 24)} ${duration < 48 ? t("día", "day") : t("días", "days")}` : duration >= 8 ? t("Día completo", "Full day") : `${duration} ${t("horas", "hours")}`}</p>
               )}
-              {departureTime && <p>&#128340; {t("Salida", "Departure")}: {departureTime}</p>}
-              {departurePoint && <p>&#128652; {t("Desde", "From")}: {departurePoint}</p>}
+              {departureTime && <p>&#128340; {t("Fecha", "Date")}: {departureTime}</p>}
+              {departurePoint && <p>&#128652; {t("Salida", "Departure")}: {departurePoint}</p>}
             </div>
           )}
 

@@ -9,6 +9,7 @@ const LINKS = [
   { href: "/experiences", es: "Experiencias", en: "Experiences" },
   { href: "/about", es: "Nosotros", en: "About us" },
   { href: "/login?guia=1", es: "¿Eres guía?", en: "Are you a guide?" },
+  { href: "/preguntas-frecuentes", es: "Preguntas frecuentes", en: "FAQ" },
   { href: "/contact", es: "Contacto", en: "Contact" },
   { href: "/terms", es: "Términos", en: "Terms" },
   { href: "/privacy", es: "Privacidad", en: "Privacy" },

@@ -235,6 +235,7 @@ export default async function ExperiencesPage({
                   <ExperienceCard
                     key={exp.id}
                     id={exp.id}
+                    href={`/experiences/${exp.id}?date=${date}`}
                     title={exp.title}
                     location={exp.location}
                     price={exp.base_price}

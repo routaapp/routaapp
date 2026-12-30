@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import ExperienceCard from "./ExperienceCard";
 import { useT } from "@/lib/lang";
-import { COUNTRIES, MOCK_EXPERIENCES, departureDay } from "@/lib/mock-experiences";
+import { COUNTRIES, MOCK_EXPERIENCES, departureDay, hasDeparture } from "@/lib/mock-experiences";
 import { db } from "@/lib/mock/db";
 
 // Compara sin importar mayúsculas ni acentos
@@ -48,6 +48,7 @@ function Card({ item, from }: { item: Experience; from: string }) {
   return (
     <ExperienceCard
       {...x}
+      href={from ? `/experiences/${x.id}?date=${from}` : undefined}
       location={`${x.location}, ${t(country, COUNTRY_EN[country] ?? country)}`}
       departureTime={day ? `${day} · ${x.departureTime}` : x.departureTime}
       providerName={agency?.business_name}
@@ -189,7 +190,7 @@ export default function HomeSearch() {
   const inCountry = MOCK_EXPERIENCES.filter((x) => !country || x.country === country);
   const results = inCountry.filter(
     (x) =>
-      (!date || x.days.includes(new Date(`${date}T12:00`).getDay())) &&
+      (!date || hasDeparture(x.days, new Date(`${date}T12:00:00Z`))) &&
       (!people || x.spotsLeft >= Number(people)),
   );
   const filtering = Boolean(date || people);

@@ -11,6 +11,7 @@ const NAV_ITEMS = [
   { href: "/dashboard/experiences", label: "Mis experiencias", icon: "&#128506;" },
   { href: "/dashboard/departures",  label: "Salidas",          icon: "&#128467;" },
   { href: "/dashboard/bookings",    label: "Reservas",         icon: "&#128197;" },
+  { href: "/dashboard/check-in", label: "Validar ticket", icon: "&#127915;" },
   { href: "/dashboard/reviews",     label: "Resenas",          icon: "&#11088;" },
   { href: "/dashboard/earnings",    label: "Ganancias",        icon: "&#128176;" },
   { href: "/dashboard/profile",     label: "Mi perfil",        icon: "&#128100;" },

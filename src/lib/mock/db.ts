@@ -22,7 +22,8 @@ function build(): Record<string, Row[]> {
     id: e.id, provider_id: `prov-${(i % 3) + 1}`, title: e.title, category: e.category,
     location: `${e.location}, ${e.country}`, country: e.country,
     base_price: e.price, duration_hours: e.duration, max_capacity: e.capacity,
-    images: e.imageUrl ? [e.imageUrl] : [], is_active: i !== 6, times_activated: 30 - i,
+    // Las 3 últimas son de otras experiencias, solo para probar la galería
+    images: [0, 1, 2, 3].flatMap((n) => MOCK_EXPERIENCES[(i + n) % MOCK_EXPERIENCES.length].imageUrl ?? []), is_active: i !== 6, times_activated: 30 - i,
     created_at: stamp(-100 + i),
     description: `${e.title}: salida desde ${e.departurePoint ?? e.location} con guía local.\n\nTexto de ejemplo para revisar el diseño de la descripción.`,
     includes: ["Guía local", "Transporte desde el punto de salida", "Agua"],

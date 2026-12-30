@@ -90,12 +90,38 @@ const DEPARTURES: Record<string, [string, string]> = {
   "Playas de Manuel Antonio": ["8:30 a. m.", "Entrada del parque"],
 };
 
+// Segundo punto de recogida de ejemplo (solo algunas)
+export const EXTRA_POINTS: Record<string, [string, string]> = {
+  "Excursión a Los Haitises": ["6:30 a. m.", "Parque central de Samaná"],
+  "Snorkel en Isla Catalina": ["8:00 a. m.", "Parque central de La Romana"],
+  "Senderismo Pico Duarte": ["5:30 a. m.", "Parque central de Jarabacoa"],
+};
+
 // [lugares libres, cupo total] de ejemplo, en el mismo orden que ROWS
 const SPOTS: [number, number][] = [
   [14, 20], [9, 12], [3, 25], [6, 8], [10, 15], [2, 10], [40, 60], [12, 12],
   [18, 25], [7, 30], [5, 10], [11, 15], [4, 12], [16, 20],
   [3, 15], [8, 10], [22, 40], [13, 30], [6, 20], [15, 15], [9, 20], [2, 12], [17, 25],
 ];
+
+// Paradas de ejemplo de cada excursión
+const STOPS: Record<string, string[]> = {
+  "Excursión a Los Haitises": ["Bahía de Samaná", "Manglares", "Cayo de los Pájaros", "Cueva de la Arena", "Cueva de la Línea"],
+  "Tour gastronómico Zona Colonial": ["Parque Colón", "Calle Las Damas", "Mercado artesanal", "Calle El Conde", "Plaza España"],
+  "Snorkel en Isla Catalina": ["Marina de La Romana", "Arrecife El Muro", "El Acuario", "Playa de Isla Catalina"],
+  "Surf en Cabarete": ["Escuela de surf", "Playa Encuentro", "Bahía de Cabarete"],
+  "Senderismo Pico Duarte": ["La Ciénaga", "Los Tablones", "La Compartición", "Valle de Lilís", "Cima del Pico Duarte"],
+};
+
+// Lo que incluye cada día en las excursiones de más de un día (ejemplo)
+export const DAY_PLAN = [
+  ["Desayuno", "Almuerzo", "Cena", "Hospedaje"],
+  ["Desayuno", "Almuerzo", "Refrigerio de regreso"],
+];
+
+export function stopsFor(title: string, location: string) {
+  return STOPS[title] ?? [`Punto de encuentro en ${location}`, "Recorrido principal", "Parada para fotos", "Tiempo libre"];
+}
 
 export const MOCK_EXPERIENCES = ROWS.map(([country, title, location, price, category, emoji, duration, tags], i) => ({
   id: `mock-${i + 1}`, country, title, location, price, category, emoji, duration, tags,
@@ -108,12 +134,16 @@ export const MOCK_EXPERIENCES = ROWS.map(([country, title, location, price, cate
   days: i % 2 ? [0, 5, 6] : [0, 1, 2, 3, 4, 5, 6],
 }));
 
+// Días del mes sin salida, de ejemplo, para ver fechas no disponibles en el calendario
+const BLOCKED = [3, 8, 9, 15, 16, 22, 27];
+export const hasDeparture = (days: number[], d: Date) => days.includes(d.getUTCDay()) && !BLOCKED.includes(d.getUTCDate());
+
 // Día de la primera salida desde `from` (AAAA-MM-DD), ej. "mar, 29 dic"
 export function departureDay(days: number[], from: string, locale = "es-DO") {
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 31; i++) {
     const d = new Date(`${from}T12:00:00Z`);
     d.setUTCDate(d.getUTCDate() + i);
-    if (days.includes(d.getUTCDay())) {
+    if (hasDeparture(days, d)) {
       return d.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
     }
   }
