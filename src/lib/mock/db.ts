@@ -76,6 +76,23 @@ function build(): Record<string, Row[]> {
     });
   }
 
+  // Una reserva a cuotas para Samaná Tours; va lejos para que admita pago parcial
+  departures.push({
+    id: "dep-p-1", experience_id: experiences[0].id, provider_id: experiences[0].provider_id,
+    departure_date: day(45), departure_time: "08:00:00", price_override: null,
+    capacity: experiences[0].max_capacity, spots_taken: 3,
+    status: "active", notes: null, created_at: stamp(-10),
+  });
+  bookings.push({
+    id: "res-17", experience_id: experiences[0].id, departure_id: "dep-p-1", provider_id: experiences[0].provider_id,
+    traveler_id: "user-6", participants: 3, status: "pending", total_amount: experiences[0].base_price * 3,
+    platform_fee: experiences[0].base_price * 3 * 0.15, provider_amount: experiences[0].base_price * 3 * 0.85, created_at: stamp(0),
+  });
+
+  // Nombres de ejemplo de quien reserva
+  const names: Record<string, string> = { "user-turista": "Ana Turista", "user-6": "Carlos Peña", "user-7": "Laura Gómez", "user-8": "Pedro Santana", "user-9": "María Rosario" };
+  bookings.forEach((b: Row) => { b.traveler_name = names[b.traveler_id]; });
+
   const reviews = ["Muy puntuales y el guía sabía mucho.", "Volvería con la familia.", "Buena experiencia, faltó sombra."].map(
     (comment, i) => ({
       id: `rev-${i + 1}`, provider_id: "prov-1", experience_id: "mock-1", traveler_id: "user-9",

@@ -42,7 +42,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         </aside>
 
         {/* Contenido principal */}
-        <main className="flex-1 p-4 md:p-8 min-h-screen">
+        <main className="flex-1 min-w-0 p-4 md:p-8 min-h-screen">
           {children}
         </main>
 
