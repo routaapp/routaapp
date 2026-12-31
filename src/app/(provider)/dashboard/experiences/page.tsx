@@ -58,7 +58,7 @@ export default async function DashboardExperiencesPage() {
 
   return (
     <>
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between mb-5 md:mb-8">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Mis experiencias</h1>
           <p className="text-gray-400 text-sm mt-0.5">
@@ -70,7 +70,7 @@ export default async function DashboardExperiencesPage() {
         </div>
         <Link
           href="/dashboard/experiences/new"
-          className="px-4 py-2.5 rounded-xl text-white text-sm font-semibold flex items-center gap-2"
+          className="px-4 py-2.5 rounded-xl text-white text-sm font-semibold flex items-center justify-center gap-2"
           style={{ backgroundColor: "#3DAA7A" }}
         >
           <span>+</span> Nuevo tour
@@ -80,7 +80,7 @@ export default async function DashboardExperiencesPage() {
       {/* Banner info */}
       <div className="rounded-2xl p-4 mb-6 flex gap-3 items-start"
         style={{ backgroundColor: "#E8694A0D", border: "1px solid #E8694A25" }}>
-        <span className="text-lg flex-shrink-0">&#128506;</span>
+        <span className="hidden md:inline text-lg flex-shrink-0">&#128506;</span>
         <p className="text-sm text-gray-600">
           <strong>Aqui gestionas tus plantillas de tour</strong> &mdash; titulo, descripcion, precio base y fotos.
           Para programar fechas especificas, ve a{" "}
@@ -104,7 +104,39 @@ export default async function DashboardExperiencesPage() {
         </div>
       ) : (
         <div className="bg-white rounded-2xl border border-gray-100 shadow-sm">
-          <div className="overflow-x-auto">
+          <ul className="md:hidden divide-y divide-gray-50">
+            {expList.map((exp: any) => {
+              const depCount = departuresByExp[exp.id] ?? 0;
+              const bookCount = bookingsByExp[exp.id] ?? 0;
+              return (
+                <li key={exp.id} className="px-4 py-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="min-w-0 font-medium text-sm text-gray-900">{exp.title}</p>
+                    <span className="shrink-0 text-xs px-2.5 py-1 rounded-full font-medium"
+                      style={exp.is_active
+                        ? { backgroundColor: "var(--ok-bg)", color: "var(--ok)" }
+                        : { backgroundColor: "var(--gris-bg)", color: "var(--texto-3)" }
+                      }>
+                      {exp.is_active ? "Activa" : "Borrador"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-400 mt-0.5">{exp.location}</p>
+                  <p className="text-xs text-gray-500 mt-2">
+                    <span className="font-semibold text-gray-900">${Number(exp.base_price).toFixed(0)}</span>/persona
+                    {" · "}{depCount > 0 ? `${depCount} salida${depCount !== 1 ? "s" : ""} activa${depCount !== 1 ? "s" : ""}` : "Sin salidas"}
+                    {" · "}{bookCount} reserva{bookCount !== 1 ? "s" : ""}
+                    {exp.times_activated > 0 ? ` · ${exp.times_activated} realizadas` : ""}
+                  </p>
+                  <div className="flex items-center gap-6 mt-1 text-sm font-medium">
+                    <Link href={`/dashboard/experiences/${exp.id}/edit`} className="py-1.5 text-gray-500">Editar</Link>
+                    <Link href="/dashboard/departures" className="py-1.5" style={{ color: "#3DAA7A" }}>+ Salida</Link>
+                    <Link href={`/experiences/${exp.id}`} className="py-1.5 text-gray-400">Ver</Link>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-gray-400 font-medium border-b border-gray-100">
